@@ -10,6 +10,10 @@ Tested on iPhone SE (2nd generation, iOS 16.5.1) and iPhone X (iOS 16.7.16).
 
 ![The same Weather and Calendar widgets and app icons in Light, Dark, and Tinted modes](design/Palette18-appearances.svg)
 
+## A bit more detail
+
+The goal of the project is a 1:1 backport, or as close as possible. In Home Screen edit mode, the + button opens the iOS 18-style Edit menu with the **Customize** and **Edit Pages** options. Palette18 uses original iOS 18 artwork where available and recreates the color conversion Apple uses to generate dark and tinted icons. The icon style also shows up in Settings, the share sheet, and the app switcher.
+
 ## Building from source
 
 On macOS with Theos and an iOS SDK that includes private framework stubs, run this from the project root to use the same ad hoc signing as CI.
