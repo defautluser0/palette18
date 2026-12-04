@@ -1,0 +1,445 @@
+#import "P18ConsumerIcons.h"
+#import "../customization/P18PublishedAppearance.h"
+#import "../private/P18IconConsumers.h"
+
+#import <objc/runtime.h>
+#import <string.h>
+
+static char P18ShareContentAppearanceKey;
+static char P18ShareCellArtworkKey;
+static IMP P18ShareSetCellImageImplementation;
+static BOOL P18HasHostedShareProvider;
+
+@interface P18ShareImageRecord : NSObject
+@property (nonatomic, strong) UIImage *image;
+@property (nonatomic, copy) NSString *identifier;
+@property (nonatomic) BOOL graphic;
+@property (nonatomic) BOOL table;
+@end
+@implementation P18ShareImageRecord
+@end
+
+@interface P18ShareCellArtwork : NSObject
+@property (nonatomic, strong) P18ShareImageRecord *record;
+@end
+@implementation P18ShareCellArtwork
+@end
+
+@interface P18ShareTableArtwork : P18ShareCellArtwork
+@property (nonatomic, strong) UIImage *displayedImage;
+@end
+@implementation P18ShareTableArtwork
+@end
+
+static NSCache<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
+    static NSCache<NSValue *, P18ShareImageRecord *> *records;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        records = [NSCache new];
+        // The value retains the source image, so its CGImage address cannot be
+        // recycled while a wrapper-to-cell lookup is still cached.
+        records.countLimit = 256;
+    });
+    return records;
+}
+
+static NSHashTable<UIShareGroupActivityCell *> *P18ShareCells(void) {
+    static NSHashTable<UIShareGroupActivityCell *> *cells;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cells = [NSHashTable weakObjectsHashTable]; });
+    return cells;
+}
+
+static NSHashTable<_UIActivityUserDefaultsActivityCell *> *P18ShareTableCells(void) {
+    static NSHashTable *cells;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cells = [NSHashTable weakObjectsHashTable]; });
+    return cells;
+}
+
+static P18ShareImageRecord *P18ShareRecordForImage(UIImage *image) {
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) {
+        return nil;
+    }
+    P18ShareImageRecord *record = [P18ShareImageRecords()
+        objectForKey:[NSValue valueWithPointer:(const void *)cgImage]];
+    return record.image.CGImage == cgImage ? record : nil;
+}
+
+static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic, BOOL table) {
+    if (!image.CGImage || !identifier.length) {
+        return;
+    }
+    P18ShareImageRecord *record = [P18ShareImageRecord new];
+    record.image = image;
+    record.identifier = identifier;
+    record.graphic = graphic;
+    record.table = table;
+    [P18ShareImageRecords() setObject:record
+                               forKey:[NSValue valueWithPointer:(const void *)image.CGImage]];
+    // The provider returns before the collection view constructs its cells.
+    P18ConsumerDestinationIcon(image, identifier, graphic, table, nil, NULL);
+}
+
+static void P18ApplyShareCellArtwork(UIShareGroupActivityCell *cell,
+                                    P18ShareCellArtwork *artwork, BOOL newImage) {
+    if (!cell || !artwork.record ||
+        objc_getAssociatedObject(cell, &P18ShareCellArtworkKey) != artwork) {
+        return;
+    }
+    P18ShareImageRecord *record = artwork.record;
+    __weak UIShareGroupActivityCell *weakCell = cell;
+    __weak P18ShareCellArtwork *weakArtwork = artwork;
+    BOOL ready = NO;
+    UIImage *output = P18ConsumerDestinationIcon(record.image, record.identifier, record.graphic,
+        record.table, ^{
+            P18ApplyShareCellArtwork(weakCell, weakArtwork, NO);
+        }, &ready);
+    if (ready || newImage) {
+        ((void (*)(id, SEL, UIImage *))P18ShareSetCellImageImplementation)(
+            cell, @selector(setImage:), output);
+    }
+}
+
+static void P18ApplyShareTableArtwork(_UIActivityUserDefaultsActivityCell *cell,
+                                      P18ShareTableArtwork *artwork) {
+    if (!cell.window || !artwork ||
+        objc_getAssociatedObject(cell, &P18ShareCellArtworkKey) != artwork) {
+        return;
+    }
+
+    UIImageView *imageView = cell.activityImageView;
+    UIImage *current = imageView.image;
+    P18ShareImageRecord *record = artwork.record;
+    if (!current ||
+        (current != artwork.displayedImage && P18ShareRecordForImage(current) != record)) {
+        return;
+    }
+
+    __weak _UIActivityUserDefaultsActivityCell *weakCell = cell;
+    __weak P18ShareTableArtwork *weakArtwork = artwork;
+    BOOL ready = NO;
+    UIImage *output = P18ConsumerDestinationIcon(record.image, record.identifier, record.graphic,
+        YES, ^{ P18ApplyShareTableArtwork(weakCell, weakArtwork); }, &ready);
+    if (ready) {
+        artwork.displayedImage = output;
+        if (imageView.image.CGImage != output.CGImage) {
+            imageView.image = output;
+        }
+    }
+}
+
+static NSHashTable<UIActivityContentViewController *> *P18ShareContentControllers(void) {
+    static NSHashTable<UIActivityContentViewController *> *controllers;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ controllers = [NSHashTable weakObjectsHashTable]; });
+    return controllers;
+}
+
+static void P18ReloadVisibleShareContent(void) {
+    P18PublishedAppearance *appearance = P18ReadPublishedAppearance();
+    for (UIActivityContentViewController *controller in P18ShareContentControllers().allObjects) {
+        if (controller.viewIfLoaded.window) {
+            objc_setAssociatedObject(controller, &P18ShareContentAppearanceKey, appearance,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [controller reloadContent];
+        }
+    }
+}
+
+static void P18ScheduleShareReload(void) {
+    // Both the icon renderer and the appearance observer deliver on main.
+    static BOOL pending;
+    if (pending) {
+        return;
+    }
+    pending = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        pending = NO;
+        P18ReloadVisibleShareContent();
+    });
+}
+
+static void P18ObserveShareAppearanceOnce(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        P18ObservePublishedAppearance(^{
+            for (UIShareGroupActivityCell *cell in P18ShareCells().allObjects) {
+                if (cell.window)
+                    P18ApplyShareCellArtwork(
+                        cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey), NO);
+            }
+            for (_UIActivityUserDefaultsActivityCell *cell in P18ShareTableCells().allObjects) {
+                P18ApplyShareTableArtwork(
+                    cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey));
+            }
+            if (P18HasHostedShareProvider)
+                P18ScheduleShareReload();
+        });
+    });
+}
+
+static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *activity,
+                                              UIImage *source) {
+    if ([[activity class] activityCategory] == UIActivityCategoryShare) {
+        return P18ShareExtensionIcon(source, activity.containingAppBundleIdentifier);
+    }
+    return source;
+}
+
+%group P18UIKitShareIcons
+%hook UIActivity
+
++ (UIImage *)_activityImageForApplicationBundleIdentifier:(NSString *)bundleIdentifier {
+    UIImage *nativeImage = %orig;
+    P18TagShareImage(nativeImage, bundleIdentifier, NO, NO);
+    return nativeImage;
+}
+
++ (UIImage *)_activitySettingsImageForApplicationBundleIdentifier:(NSString *)bundleIdentifier {
+    UIImage *nativeImage = %orig;
+    P18TagShareImage(nativeImage, bundleIdentifier, NO, YES);
+    return nativeImage;
+}
+
+%end
+%end
+
+%group P18UIKitShareGraphicIcons
+%hook UIAirDropActivity
+- (UIImage *)_activityImage {
+    UIImage *nativeImage = %orig;
+    P18TagShareImage(nativeImage, @"com.apple.graphic-icon.airdrop", YES, NO);
+    return nativeImage;
+}
+
+- (UIImage *)_activitySettingsImage {
+    UIImage *nativeImage = %orig;
+    P18TagShareImage(nativeImage, @"com.apple.graphic-icon.airdrop", YES, YES);
+    return nativeImage;
+}
+%end
+%end
+
+%group P18ShareExtensionIcons
+%hook UIApplicationExtensionActivity
+
+- (UIImage *)_activityImage {
+    UIImage *source = %orig;
+    return P18ApplyShareExtensionArtwork(self, source);
+}
+
+- (UIImage *)_activitySettingsImage {
+    UIImage *source = %orig;
+    return P18ApplyShareExtensionArtwork(self, source);
+}
+
+%end
+%end
+
+%group P18UIKitShareGroupCells
+%hook UIShareGroupActivityCell
+
+- (void)setImage:(UIImage *)image {
+    if (!NSThread.isMainThread) {
+        %orig;
+        return;
+    }
+    P18ShareImageRecord *record = P18ShareRecordForImage(image);
+    if (!record) {
+        objc_setAssociatedObject(self, &P18ShareCellArtworkKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [P18ShareCells() removeObject:(UIShareGroupActivityCell *)self];
+        %orig;
+        return;
+    }
+
+    P18ShareCellArtwork *artwork = [P18ShareCellArtwork new];
+    artwork.record = record;
+    objc_setAssociatedObject(self, &P18ShareCellArtworkKey, artwork,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIShareGroupActivityCell *cell = (UIShareGroupActivityCell *)self;
+    [P18ShareCells() addObject:cell];
+    P18ObserveShareAppearanceOnce();
+    P18ApplyShareCellArtwork(cell, artwork, YES);
+}
+
+%end
+%end
+
+%group P18UIKitShareTableCells
+%hook _UIActivityUserDefaultsActivityCell
+
+- (void)layoutSubviews {
+    %orig;
+    _UIActivityUserDefaultsActivityCell *cell = (_UIActivityUserDefaultsActivityCell *)self;
+    if (!cell.window) {
+        return;
+    }
+
+    UIImage *current = cell.activityImageView.image;
+    P18ShareTableArtwork *artwork = objc_getAssociatedObject(cell, &P18ShareCellArtworkKey);
+    if (current && current == artwork.displayedImage) {
+        return;
+    }
+
+    // The local table image is set directly on this view. Remote destinations
+    // arrive through the sibling slot view and have no tagged image here.
+    P18ShareImageRecord *record = P18ShareRecordForImage(current);
+    if (!record.table) {
+        objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [P18ShareTableCells() removeObject:cell];
+        return;
+    }
+    if (record != artwork.record) {
+        artwork = [P18ShareTableArtwork new];
+        artwork.record = record;
+        objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, artwork,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [P18ShareTableCells() addObject:cell];
+        P18ObserveShareAppearanceOnce();
+    }
+    P18ApplyShareTableArtwork(cell, artwork);
+}
+
+- (void)prepareForReuse {
+    %orig;
+    objc_setAssociatedObject(self, &P18ShareCellArtworkKey, nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [P18ShareTableCells() removeObject:(_UIActivityUserDefaultsActivityCell *)self];
+}
+
+%end
+%end
+
+%group P18ShareContentLifecycle
+%hook UIActivityContentViewController
+
+- (void)viewDidLoad {
+    %orig;
+    objc_setAssociatedObject(self, &P18ShareContentAppearanceKey, P18ReadPublishedAppearance(),
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [P18ShareContentControllers() addObject:self];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    [P18ShareContentControllers() addObject:self];
+    P18PublishedAppearance *appearance = P18ReadPublishedAppearance();
+    if (P18HasHostedShareProvider &&
+        objc_getAssociatedObject(self, &P18ShareContentAppearanceKey) != appearance) {
+        objc_setAssociatedObject(self, &P18ShareContentAppearanceKey, appearance,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self reloadContent];
+    }
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    %orig;
+    [P18ShareContentControllers() removeObject:self];
+}
+
+%end
+%end
+
+%group P18HostedShareIcons
+%hook SFUIActivityImageProvider
+
+- (void)_handleIconImage:(UIImage *)image
+        bundleIdentifier:(NSString *)bundleIdentifier
+        activityCategory:(NSInteger)category
+      contentSizeCategory:(id)contentSizeCategory
+             placeholder:(BOOL)placeholder {
+    P18PublishedAppearance *appearance = P18ReadPublishedAppearance();
+    if (placeholder || !image.CGImage || !bundleIdentifier.length || !appearance ||
+        appearance.style == P18IconImageStyleLight ||
+        (appearance.style == P18IconImageStyleTinted && !appearance.tint)) {
+        %orig;
+        return;
+    }
+
+    BOOL ready = NO;
+    UIImage *output = P18ConsumerIcon(image, bundleIdentifier, ^{ P18ScheduleShareReload(); }, &ready);
+    if (!ready) {
+        output = image;
+    }
+    %orig(output, bundleIdentifier, category, contentSizeCategory, placeholder);
+}
+
+%end
+%end
+
+static BOOL P18ShareMethodMatches(Class cls, SEL selector, const char *encoding) {
+    Method method = class_getInstanceMethod(cls, selector);
+    return method && strcmp(method_getTypeEncoding(method), encoding) == 0;
+}
+
+void P18InstallShareIconHook(void) {
+    Class activity = objc_getClass("UIActivity");
+    Method appImage = class_getClassMethod(activity,
+        @selector(_activityImageForApplicationBundleIdentifier:));
+    Method settingsImage = class_getClassMethod(activity,
+        @selector(_activitySettingsImageForApplicationBundleIdentifier:));
+    if (appImage && settingsImage &&
+        strcmp(method_getTypeEncoding(appImage), "@24@0:8@16") == 0 &&
+        strcmp(method_getTypeEncoding(settingsImage), "@24@0:8@16") == 0) {
+        %init(P18UIKitShareIcons, UIActivity = activity);
+    }
+
+    Class airDrop = objc_getClass("UIAirDropActivity");
+    if (P18ShareMethodMatches(airDrop, @selector(_activityImage), "@16@0:8") &&
+        P18ShareMethodMatches(airDrop, @selector(_activitySettingsImage), "@16@0:8")) {
+        %init(P18UIKitShareGraphicIcons, UIAirDropActivity = airDrop);
+    }
+
+    Class groupCell = objc_getClass("UIShareGroupActivityCell");
+    SEL setImage = @selector(setImage:);
+    if (P18ShareMethodMatches(groupCell, setImage, "v24@0:8@16")) {
+        P18ShareSetCellImageImplementation = class_getMethodImplementation(groupCell, setImage);
+        %init(P18UIKitShareGroupCells, UIShareGroupActivityCell = groupCell);
+    }
+
+    Class tableCell = objc_getClass("_UIActivityUserDefaultsActivityCell");
+    if (P18ShareMethodMatches(tableCell, @selector(activityImageView), "@16@0:8") &&
+        P18ShareMethodMatches(tableCell, @selector(layoutSubviews), "v16@0:8") &&
+        P18ShareMethodMatches(tableCell, @selector(prepareForReuse), "v16@0:8")) {
+        %init(P18UIKitShareTableCells, _UIActivityUserDefaultsActivityCell = tableCell);
+    }
+
+    Class content = objc_getClass("UIActivityContentViewController");
+    Method load = class_getInstanceMethod(content, @selector(viewDidLoad));
+    Method appear = class_getInstanceMethod(content, @selector(viewDidAppear:));
+    Method disappear = class_getInstanceMethod(content, @selector(viewDidDisappear:));
+    Method reload = class_getInstanceMethod(content, @selector(reloadContent));
+    if (load && appear && disappear && reload &&
+        strcmp(method_getTypeEncoding(load), "v16@0:8") == 0 &&
+        strcmp(method_getTypeEncoding(appear), "v20@0:8B16") == 0 &&
+        strcmp(method_getTypeEncoding(disappear), "v20@0:8B16") == 0 &&
+        strcmp(method_getTypeEncoding(reload), "v16@0:8") == 0) {
+        %init(P18ShareContentLifecycle, UIActivityContentViewController = content);
+    }
+
+}
+
+void P18InstallHostedShareIconHook(void) {
+    Class provider = objc_getClass("SFUIActivityImageProvider");
+    SEL selector = @selector(_handleIconImage:bundleIdentifier:activityCategory:contentSizeCategory:placeholder:);
+    if (!P18ShareMethodMatches(provider, selector, "v52@0:8@16@24q32@40B48")) {
+        return;
+    }
+    %init(P18HostedShareIcons, SFUIActivityImageProvider = provider);
+    P18HasHostedShareProvider = YES;
+    P18ObserveShareAppearanceOnce();
+}
+
+void P18InstallShareExtensionIconHook(void) {
+    Class activity = objc_getClass("UIApplicationExtensionActivity");
+    if (P18ShareMethodMatches(object_getClass(activity), @selector(activityCategory), "q16@0:8") &&
+        P18ShareMethodMatches(activity, @selector(containingAppBundleIdentifier), "@16@0:8") &&
+        P18ShareMethodMatches(activity, @selector(_activityImage), "@16@0:8") &&
+        P18ShareMethodMatches(activity, @selector(_activitySettingsImage), "@16@0:8")) {
+        %init(P18ShareExtensionIcons, UIApplicationExtensionActivity = activity);
+    }
+}

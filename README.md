@@ -1,0 +1,27 @@
+# <img src="design/Palette18-icon.svg" width="36" height="36" align="absmiddle" alt=""> Palette18
+
+[![iOS 16](https://img.shields.io/badge/iOS-16-555555?logo=apple&logoColor=white)](control)
+[![Rootless jailbreak](https://img.shields.io/badge/jailbreak-rootless-555555)](Makefile)
+[![MIT License](https://img.shields.io/badge/license-MIT-0075C2)](LICENSE)
+
+Palette18 brings iOS 18’s Home Screen customization to iOS 16, with a few extras in Settings.
+
+Tested on iPhone SE (2nd generation, iOS 16.5.1) and iPhone X (iOS 16.7.16).
+
+![The same Weather and Calendar widgets and app icons in Light, Dark, and Tinted modes](design/Palette18-appearances.svg)
+
+## Building from source
+
+On macOS with Theos and an iOS SDK that includes private framework stubs, run this from the project root to use the same ad hoc signing as CI.
+
+```sh
+make package TARGET_CODESIGN=/usr/bin/codesign TARGET_CODESIGN_FLAGS='--force --sign -'
+```
+
+The rootless `.deb` is written to `packages/`. The iOS 18 system icons are already included. If for any reason you need the icon extractor (and, of course, its lovely tests), see the [scripts README](scripts/README.md).
+
+## License & Credits
+
+Palette18’s source code is licensed under the [MIT License](LICENSE).
+
+The bundled iOS icons and animations are Apple artwork. Third-party artwork belongs to its respective owners.

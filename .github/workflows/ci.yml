@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Run pre-commit
+        run: |
+          python -m pip install -r requirements-dev.txt
+          pre-commit run --all-files --show-diff-on-failure
+      - name: Test segmentation with ASan and UBSan
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: scripts/test-segmentation.sh
+      - name: Test icon caches
+        run: scripts/test-icon-caches.sh
+      - name: Test wallpaper profiles
+        run: scripts/test-wallpaper-profiles.sh
+
+  package:
+    runs-on: macos-26
+    env:
+      THEOS: ${{ github.workspace }}/.ci/theos
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check out Theos
+        uses: actions/checkout@v6
+        with:
+          repository: theos/theos
+          ref: 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          path: .ci/theos
+          submodules: recursive
+          persist-credentials: false
+      - name: Check out the patched iOS 16.5 SDK
+        uses: actions/checkout@v6
+        with:
+          repository: theos/sdks
+          ref: 0222fd5413cf4b9af096f37b4621afa2688572f7
+          sparse-checkout: iPhoneOS16.5.sdk
+          path: .ci/theos/sdks
+          persist-credentials: false
+      - name: Install packaging tools
+        run: brew install make dpkg xz pngcheck
+      - name: Build package
+        id: build
+        shell: bash
+        run: |
+          args=(TARGET=iphone:clang:16.5:16.0 TARGET_CODESIGN=/usr/bin/codesign 'TARGET_CODESIGN_FLAGS=--force --sign -')
+          number='(0|[1-9][0-9]*)'
+          release_tag="^v${number}[.]${number}[.]${number}$"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if ! [[ "$GITHUB_REF_NAME" =~ $release_tag ]]; then
+              echo "Expected a release tag such as v1.0.0" >&2
+              exit 1
+            fi
+            version=${GITHUB_REF_NAME#v}
+            args+=(FINALPACKAGE=1)
+          else
+            latest=$(git tag --merged HEAD --sort=version:refname --list 'v*' |
+              sed -nE "/$release_tag/p" | tail -n 1)
+            prefix=0.0.0~git
+            if [[ -n "$latest" ]]; then
+              prefix="${latest#v}+git"
+            fi
+            version="$prefix.$(git rev-parse --short=7 HEAD)"
+          fi
+          gmake package "${args[@]}" "PACKAGE_VERSION=$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Verify package
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          shopt -s nullglob
+          packages=(packages/*.deb)
+          [[ ${#packages[@]} == 1 ]]
+          deb=${packages[0]}
+          [[ $(dpkg-deb -f "$deb" Package) == moe.sayaome.palette18 ]]
+          [[ $(dpkg-deb -f "$deb" Architecture) == iphoneos-arm64 ]]
+          version=$(dpkg-deb -f "$deb" Version)
+          [[ "$version" == "$EXPECTED_VERSION" ]]
+          [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)([~+-].*)?$ ]]
+          base_version=${BASH_REMATCH[1]}
+
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/package"
+          library="$RUNNER_TEMP/package/var/jb/Library"
+          find "$library" -type f -name '*.png' -exec pngcheck -q {} +
+          pane="$library/PreferenceBundles/Palette18Preferences.bundle"
+          [[ $(cat "$pane/PackageVersion.txt") == "$version" ]]
+          [[ $(plutil -extract CFBundleShortVersionString raw "$pane/Info.plist") == "$base_version" ]]
+          for binary in "$library/MobileSubstrate/DynamicLibraries/Palette18.dylib" "$pane/Palette18Preferences"; do
+            lipo "$binary" -verify_arch arm64 arm64e
+            # Theos signs each Mach-O before it stages the preference bundle's resources.
+            cp "$binary" "$RUNNER_TEMP/verify-macho"
+            codesign --verify --all-architectures "$RUNNER_TEMP/verify-macho"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Palette18
+          path: packages/*.deb
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Palette18
+          path: packages
+      - name: Prepare draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          draft=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name == $tag) | .draft')
+          case "$draft" in
+            '') gh release create "$GITHUB_REF_NAME" packages/*.deb --verify-tag --draft --generate-notes --title "Palette18 $GITHUB_REF_NAME" ;;
+            true) gh release upload "$GITHUB_REF_NAME" packages/*.deb --clobber ;;
+            *) echo "The release for $GITHUB_REF_NAME is already published." >&2; exit 1 ;;
+          esac

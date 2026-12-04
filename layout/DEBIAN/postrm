@@ -1,0 +1,5 @@
+#!/var/jb/bin/sh
+
+if [ "$1" = remove ]; then
+    /var/jb/usr/bin/launchctl kill SIGTERM user/501/com.apple.sharingd 2>/dev/null || :
+fi

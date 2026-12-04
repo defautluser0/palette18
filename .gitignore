@@ -1,0 +1,57 @@
+# Theos build products and packages
+.theos/
+packages/
+/obj/
+/_/
+*.deb
+*.dSYM/
+
+# Compiler output, indexes, and coverage
+/build/
+/DerivedData/
+/.cache/
+/.clangd/
+/compile_commands.json
+*.o
+*.d
+*.pch
+*.gch
+*.pcm
+*.profraw
+*.profdata
+*.gcda
+*.gcno
+*.gcov
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Editors and macOS metadata
+/.idea/
+/.vscode/
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+
+# Local development settings
+/.venv/
+/config.local.mk
+/.env
+/.env.*
+!/.env.example
+
+# Local signing material
+*.p12
+*.pfx
+*.p8
+*.mobileprovision
+*.provisionprofile
+
+# Python asset tooling
+__pycache__/
+*.py[cod]

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<caml xmlns="http://www.apple.com/CoreAnimation/1.0">
+  <CALayer id="Root Layer" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 81 81" clearsContext="1" contentsFormat="RGBA8" contentsRect="0.5 0.4736842105263 1 1" hidden="0" masksToBounds="0" name="Root Layer" opaque="0" position="40.5 40.5">
+    <backgroundColor opacity="0" value="0 0 0"/>
+    <remoteEffects/>
+    <sublayers>
+      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="0" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="dim" position="40.5 40.5" transform="scale(1.1, 1.1, 1)">
+	<sublayers>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="dimcontrol" position="0 0">
+	    <sublayers>
+	      <CAReplicatorLayer instanceCount="8" instanceTransform="rotate(-45deg)" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="Replicator Layer 1" position="0 0">
+		<sublayers>
+		  <CALayer id="#3" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" name="ray 0" position="0 0" transform="">
+		    <sublayers>
+		      <CALayer id="pill" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 6 13" contentsFormat="RGBA8" cornerRadius="3" hidden="0" name="pill" position="0 27.5">
+			<animations/>
+		      </CALayer>
+		    </sublayers>
+		    <animations/>
+		  </CALayer>
+		</sublayers>
+	      </CAReplicatorLayer>
+	      <CALayer id="border" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" borderColor="1 1 1" borderWidth="5.3" bounds="0 0 31 31" contentsFormat="RGBA8" cornerRadius="15.5" hidden="0" masksToBounds="1" name="border" position="0 0">
+		<backgroundColor opacity="0" value="0 0 0"/>
+		<sublayers>
+		  <CALayer id="background" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" borderWidth="4" bounds="0 0 30 30" contentsFormat="RGBA8" hidden="0" name="background" position="15.5 15.5">
+		    <borderColor opacity="0" value="1 1 1"/>
+		    <sublayers>
+		      <CALayer id="#1" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" borderWidth="4" bounds="0 0 21 21" contentsFormat="RGBA8" cornerRadius="10.5" hidden="0" name="ring 1" position="15 15">
+			<borderColor opacity="0" value="1 1 1"/>
+			<compositingFilter type="CAFilter" filter="destOut" name="destOut"/>
+			<animations/>
+		      </CALayer>
+		    </sublayers>
+		  </CALayer>
+		</sublayers>
+	      </CALayer>
+	    </sublayers>
+	  </CALayer>
+	</sublayers>
+	<scriptComponents/>
+      </CALayer>
+    </sublayers>
+    <scriptComponents/>
+    <states>
+      <LKState name="dim">
+	<elements>
+	  <LKStateSetValue targetId="#1" keyPath="position">
+	    <value type="CGPoint" value="30.0308 15"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#1" keyPath="cornerRadius">
+	    <value type="integer" value="0"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#1" keyPath="position.x">
+	    <value type="real" value="25.3308"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="pill" keyPath="bounds.size.width">
+	    <value type="integer" value="6"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="pill" keyPath="bounds.size.height">
+	    <value type="integer" value="13"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="pill" keyPath="position.y">
+	    <value type="real" value="27.5"/>
+	  </LKStateSetValue>
+	  <LKStateSetValue targetId="#3" keyPath="transform.rotation.z">
+	    <value type="real" value="-0.785398"/>
+	  </LKStateSetValue>
+	</elements>
+      </LKState>
+      <LKState name="not dim"/>
+    </states>
+    <stateTransitions>
+      <LKStateTransition fromState="*" toState="dim">
+	<elements>
+	  <LKStateTransitionElement key="position" targetId="#1">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="position" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="cornerRadius" targetId="#1">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="cornerRadius" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="bounds.size.height" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="bounds.size.height" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="position.y" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="bounds.size.width" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="bounds.size.width" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.rotation.z" targetId="#3">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="transform.rotation.z" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	</elements>
+      </LKStateTransition>
+      <LKStateTransition fromState="dim" toState="*">
+	<elements>
+	  <LKStateTransitionElement key="position" targetId="#1">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="position" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="cornerRadius" targetId="#1">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="cornerRadius" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="bounds.size.height" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="bounds.size.height" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="position.y" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="position.y" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="bounds.size.width" targetId="pill">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="bounds.size.width" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	  <LKStateTransitionElement key="transform.rotation.z" targetId="#3">
+	    <animation type="CASpringAnimation" damping="37.0937" mass="1" stiffness="343.985" velocity="0" mica_autorecalculatesDuration="1" keyPath="transform.rotation.z" duration="0.497843" fillMode="backwards"/>
+	  </LKStateTransitionElement>
+	</elements>
+      </LKStateTransition>
+    </stateTransitions>
+    <animations/>
+  </CALayer>
+</caml>

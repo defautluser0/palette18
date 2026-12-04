@@ -1,0 +1,25 @@
+minimum_pre_commit_version: '4.7.0'
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-xml
+        types: [file]
+        files: \.(xml|caml)$
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v23.1.5
+    hooks:
+      - id: clang-format
+        # clang-format does not parse Logos directives in .x/.xm files.
+        files: ^(src|tests)/.*\.(c|cc|cpp|cxx|h|hh|hpp|hxx|m|mm)$
+        types_or: [c, c++, objective-c, objective-c++]
+  - repo: local
+    hooks:
+      - id: check-plist
+        name: Property list syntax
+        entry: plutil -lint
+        language: system
+        files: \.(plist|strings)$

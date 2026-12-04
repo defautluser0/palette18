@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<caml xmlns="http://www.apple.com/CoreAnimation/1.0">
+  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 54 54" contentsFormat="RGBA8" name="Root Layer" position="27 27">
+    <sublayers>
+      <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="0" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="origin" position="27 27" transform="scale(0.33333, 0.33333, 1)">
+	<sublayers>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="0 0 0" bounds="0 0 158 158" contentsFormat="RGBA8" cornerCurve="continuous" cornerRadius="33.5754" hidden="0" name="shadow" position="1.578199082701e-13 8.149093844736e-14" shadowOffset="0 -11" shadowOpacity="0.25" shadowPathIsBounds="1" shadowRadius="18.4086" shouldRasterize="0"/>
+	  <CAGradientLayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 160 160" contentsFormat="RGBA8" cornerCurve="continuous" cornerRadius="33.5754" hidden="0" name="dark gradient" position="4.413193366872e-14 -3.2197036154e-14" shadowPathIsBounds="0">
+	    <colors>
+	      <CGColor value="0.07843 0.07843 0.07843"/>
+	      <CGColor value="0.1922 0.1922 0.1922"/>
+	    </colors>
+	  </CAGradientLayer>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="light gradient" position="4.413193366872e-14 -3.2197036154e-14">
+	    <sublayers>
+	      <CAGradientLayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 160 160" contentsFormat="RGBA8" cornerCurve="continuous" cornerRadius="33.5754" hidden="0" name="gradient" position="4.384583215399e-14 2.544619313149e-14" shadowPathIsBounds="0">
+		<colors>
+		  <CGColor value="0.2005 0.6322 0.9178"/>
+		  <CGColor value="0.04122 0.3307 0.6862"/>
+		</colors>
+	      </CAGradientLayer>
+	      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="0 0 0" bounds="0 0 400 400" contentsFormat="RGBA8" name="gradient cut" position="-123 160" transform="rotate(45deg)">
+		<compositingFilter type="CAFilter" filter="destIn" name="destIn"/>
+	      </CALayer>
+	    </sublayers>
+	  </CALayer>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="0" allowsGroupOpacity="0" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="foreground" position="0 0">
+	    <sublayers>
+	      <CAGradientLayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 57.407867431641 57.407867431641" contentsFormat="RGBA8" cornerRadius="28.704" hidden="0" name="sun" position="27.795959472656 13.302368164062">
+		<colors>
+		  <CGColor value="0.9828 0.899 0.3091"/>
+		  <CGColor value="0.9713 0.7809 0.2653"/>
+		</colors>
+	      </CAGradientLayer>
+	      <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="masked background" position="0 0">
+		<sublayers>
+		  <CABackdropLayer scale="0.415242" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 102.654632568359 71.300003051758" contentsFormat="RGBA8" hidden="0" name="backdrop" position="-6.112854003906 -5.793701171875">
+		    <filters>
+		      <CAFilter filter="gaussianBlur" name="gaussianBlur" inputRadius="3.8" inputQuality="default" inputNormalizeEdgesTransparent="0" inputNormalizeEdges="1" inputHardEdges="1" inputDither="0"/>
+		    </filters>
+		  </CABackdropLayer>
+		  <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="mask" position="0 0">
+		    <compositingFilter type="CAFilter" filter="destIn" name="destIn"/>
+		    <sublayers>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 52.485809326172 43.650375366211" contentsFormat="RGBA8" hidden="0" name="Layer 5" position="-8.332015991211 -19.568511962891"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 43.650375366211 43.650375366211" contentsFormat="RGBA8" cornerRadius="21.8252" hidden="0" name="Layer 4" position="-34.574920654297 -19.568511962891"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 56 56" contentsFormat="RGBA8" cornerRadius="28" hidden="0" name="Layer 2" position="-13.0001 0.8063"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 52 52" contentsFormat="RGBA8" cornerRadius="26" hidden="0" name="Layer 3" position="18.5999 -15.3937"/>
+		    </sublayers>
+		  </CALayer>
+		</sublayers>
+	      </CALayer>
+	      <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="cloud" position="0 0">
+		<sublayers>
+		  <CAGradientLayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 102.654632568359 71.300003051758" contentsFormat="RGBA8" hidden="0" name="cloud gradient" position="-6.112854003906 -5.793701171875">
+		    <colors>
+		      <CGColor opacity="0.5" value="0.7315 0.7315 0.7315"/>
+		      <CGColor value="1 1 1"/>
+		    </colors>
+		    <locations>
+		      <integer value="0"/>
+		      <integer value="1"/>
+		    </locations>
+		  </CAGradientLayer>
+		  <CALayer allowsEdgeAntialiasing="1" allowsGroupBlending="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" hidden="0" name="cloud mask" position="0 0">
+		    <compositingFilter type="CAFilter" filter="destIn" name="destIn"/>
+		    <sublayers>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 52.485809326172 43.650375366211" contentsFormat="RGBA8" hidden="0" name="Layer 5" position="-8.332015991211 -19.568511962891"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 43.650375366211 43.650375366211" contentsFormat="RGBA8" cornerRadius="21.8252" hidden="0" name="Layer 4" position="-34.574920654297 -19.568511962891"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 56 56" contentsFormat="RGBA8" cornerRadius="28" hidden="0" name="Layer 2" position="-13.0001 0.8063"/>
+		      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="1 1 1" bounds="0 0 52 52" contentsFormat="RGBA8" cornerRadius="26" hidden="0" name="Layer 3" position="18.5999 -15.3937"/>
+		    </sublayers>
+		  </CALayer>
+		</sublayers>
+	      </CALayer>
+	    </sublayers>
+	  </CALayer>
+	</sublayers>
+      </CALayer>
+    </sublayers>
+  </CALayer>
+</caml>

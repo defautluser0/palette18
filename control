@@ -1,0 +1,8 @@
+Package: moe.sayaome.palette18
+Name: Palette18
+Version: 0.0.0~dev
+Architecture: iphoneos-arm64
+Description: iOS 18-style Home Screen icon customization.
+Maintainer: sayaome
+Section: Tweaks
+Depends: firmware (>= 16.0), mobilesubstrate (>= 0.9.5000), preferenceloader

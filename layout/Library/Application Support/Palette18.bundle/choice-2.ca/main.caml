@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<caml xmlns="http://www.apple.com/CoreAnimation/1.0">
+  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 54 54" contentsFormat="RGBA8" name="Root Layer" position="27 27">
+    <sublayers>
+      <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 0 0" contentsFormat="RGBA8" name="origin" position="27 27" transform="scale(0.33333, 0.33333, 1)">
+	<sublayers>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" backgroundColor="0 0 0" bounds="0 0 158 158" contentsFormat="RGBA8" cornerCurve="continuous" cornerRadius="33.5754" hidden="0" name="shadow" position="0 0" shadowColor="0 0 0.3333" shadowOffset="0 -11" shadowOpacity="0.12" shadowPathIsBounds="1" shadowRadius="18.4086" shouldRasterize="0"/>
+	  <CALayer allowsEdgeAntialiasing="1" allowsGroupOpacity="1" bounds="0 0 1024 1024" contentsFormat="RGBA8" cornerCurve="continuous" cornerRadius="218.307" hidden="0" masksToBounds="1" minificationFilter="trilinear" name="AppIcon.png" position="0 0" transform="scale(0.15625, 0.15625, 1)">
+	    <contents type="CGImage" src="assets/AppIcon.png"/>
+	  </CALayer>
+	</sublayers>
+      </CALayer>
+    </sublayers>
+  </CALayer>
+</caml>
