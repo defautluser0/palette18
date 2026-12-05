@@ -16,6 +16,7 @@ Palette18_FILES = src/Tweak.x \
 	src/springboard/widgets/WidgetSizeHooks.x \
 	src/springboard/icons/IconAppearanceHooks.x \
 	src/springboard/icons/AppSwitcherIconHooks.x \
+	src/springboard/icons/NotificationIconHooks.x \
 	src/springboard/icons/LiveIconAppearanceHooks.x \
 	src/springboard/icons/P18IconAppearance.m \
 	src/springboard/icons/P18IconAppearanceCache.m \
