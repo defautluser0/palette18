@@ -32,6 +32,8 @@ make package TARGET_CODESIGN=/usr/bin/codesign TARGET_CODESIGN_FLAGS='--force --
 
 The rootless `.deb` is written to `packages/`. The iOS 18 system icons are already included. If for any reason you need the icon extractor (and, of course, its lovely tests), see the [scripts README](scripts/README.md).
 
+Use [RootHide Theos](https://github.com/roothide/theos) to build the RootHide package. Set `THEOS` to that checkout and pass `THEOS_PACKAGE_SCHEME=roothide` to `make package`. Run `make clean` before switching package schemes in the same build directory.
+
 ## License & Credits
 
 Palette18’s source code is licensed under the [MIT License](LICENSE).

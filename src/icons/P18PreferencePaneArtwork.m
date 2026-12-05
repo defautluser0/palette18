@@ -1,3 +1,4 @@
+#import "../private/P18JailbreakPath.h"
 #import "P18PreferencePaneArtwork.h"
 #import "P18TintGraphicArtwork.h"
 
@@ -8,7 +9,8 @@ static NSBundle *P18PreferencePaneBundle(void) {
         bundle = [NSBundle bundleWithIdentifier:@"moe.sayaome.palette18.preferences"];
         if (!bundle) {
             bundle = [NSBundle
-                bundleWithPath:@"/var/jb/Library/PreferenceBundles/Palette18Preferences.bundle"];
+                bundleWithPath:P18JailbreakPath(
+                                   @"/Library/PreferenceBundles/Palette18Preferences.bundle")];
         }
     });
     return bundle;

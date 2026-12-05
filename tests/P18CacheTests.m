@@ -1,3 +1,4 @@
+#import "../src/consumers/P18ConsumerIcons.h"
 #import "../src/consumers/P18SettingsDiskCache.h"
 #import "../src/icons/P18IconRenderingCache.h"
 
@@ -27,6 +28,16 @@ static NSString *testDirectory;
 }
 @end
 
+@interface P18NonUIKitSymbolImage : NSObject
+@property (nonatomic, strong) UIImage *image;
+- (CGImageRef)CGImage;
+@end
+@implementation P18NonUIKitSymbolImage
+- (CGImageRef)CGImage {
+    return self.image.CGImage;
+}
+@end
+
 static void drainMainQueue(void) {
     __block BOOL drained = NO;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -47,6 +58,15 @@ static UIImage *solidImage(UIColor *color) {
         [color setFill];
         [context fillRect:CGRectMake(0, 0, 8, 8)];
     }];
+}
+
+static void testNonUIKitShareImage(void) {
+    // SharingUI can supply an IFSymbolImage with CGImage and no UIImage methods.
+    P18NonUIKitSymbolImage *symbol = [P18NonUIKitSymbolImage new];
+    symbol.image = solidImage(UIColor.whiteColor);
+    BOOL ready = NO;
+    UIImage *output = P18ConsumerIcon((UIImage *)symbol, @"com.example.app", nil, &ready);
+    NSCAssert((id)output == symbol && ready, @"The native symbol should pass through unchanged");
 }
 
 static void testRenderSubscribers(void) {
@@ -221,10 +241,11 @@ static void testSettingsCacheCleanupRetriesFailedRemoval(void) {
 
 int main(void) {
     @autoreleasepool {
+        testNonUIKitShareImage();
         testRenderSubscribers();
         testSettingsInvalidation();
         testSettingsCacheCleanupRetriesFailedRemoval();
-        puts("Render subscribers and Settings cache invalidation passed.");
+        puts("Share image pass-through, render subscribers and Settings cache invalidation passed.");
     }
     return 0;
 }

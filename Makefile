@@ -1,6 +1,6 @@
 TARGET := iphone:clang:latest:16.0
 ARCHS = arm64 arm64e
-THEOS_PACKAGE_SCHEME = rootless
+THEOS_PACKAGE_SCHEME ?= rootless
 INSTALL_TARGET_PROCESSES = SpringBoard
 
 include $(THEOS)/makefiles/common.mk
@@ -93,3 +93,11 @@ after-stage::
 	printf '%s\n' '$(_THEOS_INTERNAL_PACKAGE_VERSION)' > "$$pane/PackageVersion.txt" && \
 	base_version=$$(sed -nE 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$$pane/PackageVersion.txt") && \
 	sed "s/@PACKAGE_BASE_VERSION@/$${base_version:-0.0.0}/" prefs/Resources/Info.plist > "$$pane/Info.plist"
+
+ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
+before-package::
+	@for script in postinst postrm; do \
+		file="$(THEOS_STAGING_DIR)/DEBIAN/$$script"; \
+		sed 's|/var/jb/|/|g' "$(THEOS_LAYOUT_DIR)/DEBIAN/$$script" > "$$file" || exit 1; \
+	done
+endif

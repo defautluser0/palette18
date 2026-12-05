@@ -50,8 +50,10 @@
 @property (nonatomic, readonly) UIImage *genericImage;
 - (UIImage *)imageForIcon:(SBIcon *)icon;
 - (UIImage *)realImageForIcon:(SBIcon *)icon;
+- (UIImage *)realImageForIcon:(SBIcon *)icon options:(NSUInteger)options;
 - (UIImage *)cachedImageForIcon:(SBIcon *)icon;
 - (UIImage *)unmaskedImageForIcon:(SBIcon *)icon;
+- (UIImage *)unmaskedImageForIcon:(SBIcon *)icon options:(NSUInteger)options;
 - (UIImage *)cachedUnmaskedImageForIcon:(SBIcon *)icon;
 - (void)cacheImageForIcon:(SBIcon *)icon
                   options:(NSUInteger)options

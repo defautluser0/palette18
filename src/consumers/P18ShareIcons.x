@@ -58,6 +58,9 @@ static NSHashTable<_UIActivityUserDefaultsActivityCell *> *P18ShareTableCells(vo
 }
 
 static P18ShareImageRecord *P18ShareRecordForImage(UIImage *image) {
+    if (![image isKindOfClass:UIImage.class]) {
+        return nil;
+    }
     CGImageRef cgImage = image.CGImage;
     if (!cgImage) {
         return nil;
@@ -68,7 +71,7 @@ static P18ShareImageRecord *P18ShareRecordForImage(UIImage *image) {
 }
 
 static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic, BOOL table) {
-    if (!image.CGImage || !identifier.length) {
+    if (![image isKindOfClass:UIImage.class] || !image.CGImage || !identifier.length) {
         return;
     }
     P18ShareImageRecord *record = [P18ShareImageRecord new];
@@ -347,13 +350,19 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
 %group P18HostedShareIcons
 %hook SFUIActivityImageProvider
 
-- (void)_handleIconImage:(UIImage *)image
+- (void)_handleIconImage:(id)image
         bundleIdentifier:(NSString *)bundleIdentifier
         activityCategory:(NSInteger)category
       contentSizeCategory:(id)contentSizeCategory
              placeholder:(BOOL)placeholder {
+    // SharingUI can also supply IconFoundation symbol objects here.
+    if (placeholder || ![image isKindOfClass:UIImage.class] ||
+        ![bundleIdentifier isKindOfClass:NSString.class] || !bundleIdentifier.length) {
+        %orig;
+        return;
+    }
     P18PublishedAppearance *appearance = P18ReadPublishedAppearance();
-    if (placeholder || !image.CGImage || !bundleIdentifier.length || !appearance ||
+    if (!appearance ||
         appearance.style == P18IconImageStyleLight ||
         (appearance.style == P18IconImageStyleTinted && !appearance.tint)) {
         %orig;
