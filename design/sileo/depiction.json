@@ -1,0 +1,43 @@
+{
+  "class": "DepictionTabView",
+  "minVersion": "0.4",
+  "tabs": [
+    {
+      "class": "DepictionStackView",
+      "tabname": "Details",
+      "views": [
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "Palette18 aims to be a 1:1 backport of iOS 18’s Home Screen customization to iOS 16, with a few extras in Settings. To get to **Customize**, tap **+** in Home Screen edit mode."
+        },
+        {
+          "class": "DepictionScreenshotsView",
+          "itemSize": "{180, 320}",
+          "itemCornerRadius": 8,
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/screenshots/01-Light-Small.png",
+              "accessibilityText": "Home Screen with small icons in Light mode."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/screenshots/02-Dark-Small.png",
+              "accessibilityText": "The same Home Screen with small icons in Dark mode."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/screenshots/03-Dark-Large.png",
+              "accessibilityText": "Home Screen with large icons in Dark mode."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/screenshots/04-Tinted-Large-Teal.png",
+              "accessibilityText": "Home Screen with large icons and a teal tint."
+            },
+            {
+              "url": "https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/screenshots/05-Customize.png",
+              "accessibilityText": "Customize panel open on the Home Screen."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,3 +6,5 @@ Description: iOS 18-style Home Screen icon customization.
 Maintainer: sayaome
 Section: Tweaks
 Depends: firmware (>= 16.0), mobilesubstrate (>= 0.9.5000), preferenceloader
+SileoDepiction: https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/depiction.json
+Icon: https://raw.githubusercontent.com/sayaome/palette18/main/design/sileo/icon.png
