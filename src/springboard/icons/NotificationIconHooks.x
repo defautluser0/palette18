@@ -22,7 +22,9 @@
 @property (nonatomic, strong) UIImage *original;
 @property (nonatomic, strong) UIImage *displayed;
 @property (nonatomic, copy) NSString *identifier;
-@property (nonatomic, strong) P18PublishedAppearance *appearance;
+@property (nonatomic, strong) P18PublishedAppearance *appliedAppearance;
+@property (nonatomic, strong) P18PublishedAppearance *requestedAppearance;
+@property (nonatomic, copy) P18ConsumerIconReadyHandler iconReady;
 @end
 
 @implementation P18NotificationArtwork
@@ -55,7 +57,12 @@ static NSString *P18NotificationBundleIdentifier(NCBadgedIconView *view) {
 
 static void P18RestoreNotificationArtwork(P18NotificationArtwork *artwork) {
     UIImageView *imageView = artwork.imageView;
-    if (artwork.displayed && imageView.image == artwork.displayed)
+    UIImage *displayed = artwork.displayed;
+    artwork.displayed = nil;
+    artwork.appliedAppearance = nil;
+    artwork.requestedAppearance = nil;
+    artwork.iconReady = nil;
+    if (displayed && imageView.image == displayed)
         imageView.image = artwork.original;
 }
 
@@ -72,7 +79,6 @@ static void P18UpdateNotificationIcon(NCBadgedIconView *view, BOOL renderComplet
     if (identifier && sameSource && !sameIdentifier) {
         // The reused card may receive its new request before its native icon.
         P18RestoreNotificationArtwork(artwork);
-        artwork.appearance = nil;
         return;
     }
     if (artwork && (!identifier || !sameSource)) {
@@ -86,7 +92,6 @@ static void P18UpdateNotificationIcon(NCBadgedIconView *view, BOOL renderComplet
     P18PublishedAppearance *appearance = identifier ? P18ReadPublishedAppearance() : nil;
     if (!appearance || appearance.style == P18IconImageStyleLight) {
         P18RestoreNotificationArtwork(artwork);
-        artwork.appearance = nil;
         if (identifier)
             [P18NotificationIcons addObject:view];
         else
@@ -107,26 +112,32 @@ static void P18UpdateNotificationIcon(NCBadgedIconView *view, BOOL renderComplet
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     [P18NotificationIcons addObject:view];
-    if (!renderCompleted && artwork.appearance == appearance &&
-        (!artwork.displayed || imageView.image == artwork.displayed))
+    if (artwork.appliedAppearance == appearance && imageView.image == artwork.displayed)
         return;
 
-    BOOL reuseCompletedRender = renderCompleted && artwork.appearance == appearance;
-    artwork.appearance = appearance;
-    __weak NCBadgedIconView *weakView = view;
-    __weak P18NotificationArtwork *weakArtwork = artwork;
-    P18ConsumerIconReadyHandler completion = ^{
-        NCBadgedIconView *current = weakView;
-        P18NotificationArtwork *expected = weakArtwork;
-        if (expected && objc_getAssociatedObject(current, &P18NotificationArtworkKey) == expected &&
-            expected.appearance == appearance) {
-            P18UpdateNotificationIcon(current, YES);
-        }
-    };
+    BOOL reuseCompletedRender = renderCompleted && artwork.requestedAppearance == appearance;
+    if (artwork.requestedAppearance != appearance) {
+        artwork.requestedAppearance = appearance;
+        __weak NCBadgedIconView *weakView = view;
+        __weak P18NotificationArtwork *weakArtwork = artwork;
+        artwork.iconReady = ^{
+            NCBadgedIconView *current = weakView;
+            P18NotificationArtwork *expected = weakArtwork;
+            if (current && expected &&
+                objc_getAssociatedObject(current, &P18NotificationArtworkKey) == expected &&
+                expected.requestedAppearance == appearance) {
+                P18UpdateNotificationIcon(current, YES);
+            }
+        };
+    }
+
+    // Reuse the same callback across layouts so failed or evicted renders
+    // can be retried without registering duplicate callbacks.
     BOOL ready = NO;
     UIImage *image =
-        P18ConsumerIcon(source, identifier, reuseCompletedRender ? nil : completion, &ready);
+        P18ConsumerIcon(source, identifier, reuseCompletedRender ? nil : artwork.iconReady, &ready);
     if (ready && image) {
+        artwork.appliedAppearance = appearance;
         artwork.displayed = image;
         if (imageView.image != image)
             imageView.image = image;

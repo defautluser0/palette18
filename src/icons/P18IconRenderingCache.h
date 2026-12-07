@@ -10,9 +10,9 @@ typedef UIImage *_Nullable (^P18IconImagePreparation)(void);
 // Artwork is the native unmasked original. A nonnil mask supplies the native
 // output shape, encoded in alpha, and is applied once after rendering.
 // Returns a displayable image while preparing the requested variant. If supplied,
-// ready distinguishes an exact result from a temporary image. Completion runs
-// on main for every caller awaiting the same output. A newer visible revision
-// supersedes callbacks for the previous output under the same identifier.
+// ready distinguishes an exact result from a temporary image. After a successful
+// queued render, each distinct completion block runs once on main. A newer visible
+// revision supersedes callbacks for the previous output under the same identifier.
 - (UIImage *)imageForArtwork:(UIImage *)artwork
                         mask:(nullable UIImage *)mask
                   identifier:(NSString *)identifier
