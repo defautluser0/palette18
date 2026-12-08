@@ -21,12 +21,24 @@ static NSString *P18AboutIconIdentifier(void) {
 }
 
 NSString *P18SettingsGeneralIconIdentifier(PSSpecifier *specifier) {
-    // These IDs belong to the General pane. Other controllers reuse IDs such
-    // as About and Keyboard for unrelated rows.
-    if (![specifier respondsToSelector:@selector(target)] ||
-        ![specifier.target isKindOfClass:NSClassFromString(@"PSGGeneralController")])
+    if (![specifier respondsToSelector:@selector(target)])
         return nil;
+
+    id target = specifier.target;
     id row = [specifier propertyForKey:@"id"];
+    if (![target isKindOfClass:NSClassFromString(@"PSGGeneralController")]) {
+        if (![row isKindOfClass:NSString.class])
+            return nil;
+        // On iOS 15 these bundles supply their own rows to General.
+        if ([row isEqualToString:@"FONT_SETTING"] &&
+            [target isKindOfClass:NSClassFromString(@"FontSettingsController")])
+            return @"com.apple.graphic-icon.fonts";
+        if ([row isEqualToString:@"ManagedConfigurationList"] &&
+            [target isKindOfClass:NSClassFromString(@"MCUIBundleController")])
+            return @"com.apple.graphic-icon.device-management";
+        return nil;
+    }
+
     if (![row isKindOfClass:NSString.class]) {
         // Older General plists identify About by its detail controller.
         Class aboutController = NSClassFromString(@"PSGAboutController");

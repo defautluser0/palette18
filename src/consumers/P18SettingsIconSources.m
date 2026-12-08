@@ -161,14 +161,21 @@ NSString *P18SettingsIconIdentifierForSpecifier(PSSpecifier *specifier) {
     }
 
     id specifierIdentifier = [specifier propertyForKey:@"id"];
-    if ([specifierIdentifier isKindOfClass:NSString.class] &&
-        [specifierIdentifier isEqualToString:@"VPN"] && P18SettingsSpecifierIsTopLevel(specifier)) {
-        return @"com.apple.graphic-icon.vpn";
-    }
-    if ([specifierIdentifier isKindOfClass:NSString.class] &&
-        [specifierIdentifier isEqualToString:@"PASSBOOK"] &&
-        P18SettingsSpecifierIsTopLevel(specifier)) {
-        return P18SettingsWalletIconIdentifier();
+    if ([specifierIdentifier isKindOfClass:NSString.class]) {
+        id target = [specifier respondsToSelector:@selector(target)] ? specifier.target : nil;
+        if ([specifierIdentifier isEqualToString:@"VPN"] &&
+            (P18SettingsSpecifierIsTopLevel(specifier) ||
+             [target isKindOfClass:NSClassFromString(@"VPNBundleController")])) {
+            return @"com.apple.graphic-icon.vpn";
+        }
+        if ([specifierIdentifier isEqualToString:@"PASSBOOK"] &&
+            P18SettingsSpecifierIsTopLevel(specifier)) {
+            return P18SettingsWalletIconIdentifier();
+        }
+        if ([specifierIdentifier isEqualToString:@"PREFERRED_LANGUAGE"] &&
+            [target isKindOfClass:NSClassFromString(@"PSSystemPolicyForApp")]) {
+            return @"com.apple.graphic-icon.language";
+        }
     }
 
     return P18SettingsGeneralIconIdentifier(specifier) ?:

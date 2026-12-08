@@ -4,23 +4,36 @@
 #import <dlfcn.h>
 
 static NSString *P18AccessibilityButtonIcon(void) {
-    // Both versions of AccessibilitySettings use the same capability checks
-    // for this row. Its specifier ID is HOME_CLICK_TITLE on all three devices.
     static NSString *identifier;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         void *utilities = dlopen("/System/Library/PrivateFrameworks/"
                                  "AccessibilityUtilities.framework/AccessibilityUtilities",
                                  RTLD_LAZY | RTLD_LOCAL);
-        bool (*hasCapability)(CFStringRef) = utilities ? dlsym(utilities, "AXHasCapability") : NULL;
+        if (!utilities)
+            return;
+
+        bool hasTopButton;
+        bool hasSideButton;
+        bool (*hasCapability)(CFStringRef) = dlsym(utilities, "AXHasCapability");
         if (hasCapability) {
-            if (hasCapability(CFSTR("AXTopButton")))
-                identifier = @"com.apple.AccessibilityUIServer.top.button";
-            else if (hasCapability(CFSTR("AXSideButton")))
-                identifier = @"com.apple.AccessibilityUIServer.side.button";
-            else
-                identifier = @"com.apple.AccessibilityUIServer.home.button";
+            hasTopButton = hasCapability(CFSTR("AXTopButton"));
+            hasSideButton = !hasTopButton && hasCapability(CFSTR("AXSideButton"));
+        } else {
+            // AccessibilitySettings on iOS 15 calls these predicates directly.
+            bool (*deviceHasTopButton)(void) = dlsym(utilities, "AXDeviceHasTopButton");
+            bool (*deviceHasSideButton)(void) = dlsym(utilities, "AXDeviceHasSideButton");
+            if (!deviceHasTopButton || !deviceHasSideButton)
+                return;
+            hasTopButton = deviceHasTopButton();
+            hasSideButton = !hasTopButton && deviceHasSideButton();
         }
+        if (hasTopButton)
+            identifier = @"com.apple.AccessibilityUIServer.top.button";
+        else if (hasSideButton)
+            identifier = @"com.apple.AccessibilityUIServer.side.button";
+        else
+            identifier = @"com.apple.AccessibilityUIServer.home.button";
     });
     return identifier;
 }
