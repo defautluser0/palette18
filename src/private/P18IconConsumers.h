@@ -49,6 +49,7 @@
 @end
 
 @interface UIShareGroupActivityCell : UICollectionViewCell
+- (UIImageView *)activityImageView;
 - (void)setImage:(UIImage *)image;
 @end
 

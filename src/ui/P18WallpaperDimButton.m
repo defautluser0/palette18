@@ -12,17 +12,13 @@
 @implementation P18WallpaperDimButton
 
 - (instancetype)initWithFrame:(CGRect)frame {
-    Class packageClass = NSClassFromString(@"BSUICAPackageView");
     Class filterClass = NSClassFromString(@"CAFilter");
-    NSURL *url = [P18ResourceBundle() URLForResource:@"Dim Icon Asset" withExtension:@"ca"];
-    if (!url || ![packageClass instancesRespondToSelector:@selector(initWithURL:)] ||
-        ![packageClass instancesRespondToSelector:@selector(setState:animated:)] ||
+    BSUICAPackageView *packageView = P18CreateCAPackageView(P18ResourceBundle(), @"Dim Icon Asset");
+    if (![packageView respondsToSelector:@selector(setState:animated:)] ||
         ![filterClass respondsToSelector:@selector(filterWithType:)]) {
         static dispatch_once_t reportUnavailable;
         dispatch_once(&reportUnavailable, ^{
-            NSLog(@"Palette18: wallpaper dim button unavailable (%@)",
-                  url ? @"missing BSUICAPackageView or CAFilter API"
-                      : @"missing Dim Icon Asset.ca");
+            NSLog(@"Palette18: wallpaper dim button package or CAFilter unavailable");
         });
         return nil;
     }
@@ -38,7 +34,7 @@
         [sizingButton sizeToFit];
         self.bounds = (CGRect){CGPointZero, sizingButton.bounds.size};
 
-        _packageView = [[packageClass alloc] initWithURL:url];
+        _packageView = packageView;
         if (!_packageView.layer.sublayers.count) {
             static dispatch_once_t reportEmptyAnimation;
             dispatch_once(&reportEmptyAnimation, ^{

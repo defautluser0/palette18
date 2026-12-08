@@ -9,6 +9,7 @@
 #import "../private/BaseBoard.h"
 #import "../private/BaseBoardUI.h"
 #import "../private/QuartzCore.h"
+#import "../private/UIKit.h"
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
 
@@ -66,20 +67,15 @@ static const CGFloat P18TintControlsHeight = 143.0;
         [self addSubview:_artworkContainer];
 
         NSString *packageName = [NSString stringWithFormat:@"choice-%ld", (long)style];
-        NSURL *packageURL = [P18ResourceBundle() URLForResource:packageName withExtension:@"ca"];
-        Class packageClass = NSClassFromString(@"BSUICAPackageView");
-        if (packageURL && packageClass &&
-            [packageClass instancesRespondToSelector:@selector(initWithURL:)]) {
-            BSUICAPackageView *packageView = [[packageClass alloc] initWithURL:packageURL];
-            if (packageView.layer.sublayers.count > 0) {
-                packageView.frame = (CGRect){CGPointZero, artworkSize};
-                packageView.userInteractionEnabled = NO;
-                [_artworkContainer addSubview:packageView];
-                self.packageView = packageView;
-                packageView.layer.allowsGroupOpacity = NO;
-                if (_highlightFilter)
-                    packageView.layer.filters = @[_highlightFilter];
-            }
+        BSUICAPackageView *packageView = P18CreateCAPackageView(P18ResourceBundle(), packageName);
+        if (packageView.layer.sublayers.count > 0) {
+            packageView.frame = (CGRect){CGPointZero, artworkSize};
+            packageView.userInteractionEnabled = NO;
+            [_artworkContainer addSubview:packageView];
+            self.packageView = packageView;
+            packageView.layer.allowsGroupOpacity = NO;
+            if (_highlightFilter)
+                packageView.layer.filters = @[_highlightFilter];
         }
 
         _selectionBorder = [[UIView alloc] initWithFrame:CGRectZero];
@@ -241,7 +237,6 @@ static const CGFloat P18TintControlsHeight = 143.0;
 @property (nonatomic) BOOL tintSliderInteractionActive;
 @property (nonatomic) BOOL tintSliderRangeInitialized;
 @property (nonatomic) P18HomeScreenStyle tintSliderRangeStyle;
-- (void)invalidateCustomDetentsAnimated:(BOOL)animated;
 - (void)updateStyleCardSpacing;
 @end
 
@@ -432,6 +427,7 @@ static const CGFloat P18TintControlsHeight = 143.0;
 
 - (void)updateConfiguration:(P18HomeScreenConfiguration *)configuration {
     P18HomeScreenStyle previousStyle = self.configuration.style;
+    BOOL wasWallpaperDimmed = self.configuration.isWallpaperDimmed;
     self.configuration = configuration;
     if (!self.isViewLoaded) {
         return;
@@ -446,16 +442,23 @@ static const CGFloat P18TintControlsHeight = 143.0;
         self.wallpaperDimButton.accessibilityLabel = label;
         self.wallpaperDimButton.accessibilityValue = value;
     } else {
-        NSString *symbol = configuration.isWallpaperDimmed ? @"sun.min.fill" : @"sun.max.fill";
-        UIBarButtonItem *button =
-            [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:symbol]
-                                             style:UIBarButtonItemStylePlain
-                                            target:self
-                                            action:@selector(toggleWallpaperDimming)];
-        button.tintColor = UIColor.labelColor;
+        UIBarButtonItem *button = self.navigationItem.leftBarButtonItem;
+        if (!button || wasWallpaperDimmed != configuration.isWallpaperDimmed) {
+            NSString *symbol = configuration.isWallpaperDimmed ? @"sun.min.fill" : @"sun.max.fill";
+            UIImage *image = [UIImage systemImageNamed:symbol];
+            if (button) {
+                button.image = image;
+            } else {
+                button = [[UIBarButtonItem alloc] initWithImage:image
+                                                          style:UIBarButtonItemStylePlain
+                                                         target:self
+                                                         action:@selector(toggleWallpaperDimming)];
+                button.tintColor = UIColor.labelColor;
+                self.navigationItem.leftBarButtonItem = button;
+            }
+        }
         button.accessibilityLabel = label;
         button.accessibilityValue = value;
-        self.navigationItem.leftBarButtonItem = button;
     }
 
     for (P18StyleCard *card in self.styleCards) {
@@ -526,19 +529,15 @@ static const CGFloat P18TintControlsHeight = 143.0;
 
 - (void)invalidateCustomDetentsAnimated:(BOOL)animated {
     UISheetPresentationController *sheet = self.navigationController.sheetPresentationController;
-    SEL invalidateSelector = NSSelectorFromString(@"invalidateDetents");
-    if (![sheet respondsToSelector:invalidateSelector]) {
-        return;
-    }
-    void (*invalidate)(id, SEL) = (void (*)(id, SEL))[sheet methodForSelector:invalidateSelector];
     void (^changes)(void) = ^{
-        invalidate(sheet, invalidateSelector);
+        if (@available(iOS 16.0, *)) {
+            [sheet invalidateDetents];
+        } else if ([sheet respondsToSelector:@selector(_invalidateDetents)]) {
+            [sheet _invalidateDetents];
+        }
     };
-    SEL animateSelector = NSSelectorFromString(@"animateChanges:");
-    if (animated && [sheet respondsToSelector:animateSelector]) {
-        void (*animateChanges)(id, SEL, void (^)(void)) =
-            (void (*)(id, SEL, void (^)(void)))[sheet methodForSelector:animateSelector];
-        animateChanges(sheet, animateSelector, changes);
+    if (animated) {
+        [sheet animateChanges:changes];
     } else {
         changes();
     }

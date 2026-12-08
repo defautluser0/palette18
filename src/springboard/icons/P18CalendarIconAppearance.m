@@ -253,7 +253,10 @@ static UIImage *P18CalendarCapture(P18CalendarRecipe *recipe, P18CalendarCapture
     UIImage *image = [UIImage imageWithCGImage:captured
                                          scale:recipe.scale
                                    orientation:UIImageOrientationUp];
-    CGImageRelease(captured);
+    // CalendarUIKit on iOS 15 returns the drawing's borrowed UIImage.CGImage.
+    if (@available(iOS 16.0, *)) {
+        CGImageRelease(captured);
+    }
     if (CGImageGetWidth(image.CGImage) != CGImageGetWidth(recipe.source.CGImage) ||
         CGImageGetHeight(image.CGImage) != CGImageGetHeight(recipe.source.CGImage)) {
         return nil;

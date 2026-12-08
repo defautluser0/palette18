@@ -25,10 +25,11 @@ static BOOL P18HasHostedShareProvider;
 @implementation P18ShareCellArtwork
 @end
 
-@interface P18ShareTableArtwork : P18ShareCellArtwork
+@interface P18ShareImageViewArtwork : P18ShareCellArtwork
+@property (nonatomic, weak) UIImageView *imageView;
 @property (nonatomic, strong) UIImage *displayedImage;
 @end
-@implementation P18ShareTableArtwork
+@implementation P18ShareImageViewArtwork
 @end
 
 static NSCache<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
@@ -50,7 +51,7 @@ static NSHashTable<UIShareGroupActivityCell *> *P18ShareCells(void) {
     return cells;
 }
 
-static NSHashTable<_UIActivityUserDefaultsActivityCell *> *P18ShareTableCells(void) {
+static NSHashTable<UIView *> *P18ShareImageViewCells(void) {
     static NSHashTable *cells;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cells = [NSHashTable weakObjectsHashTable]; });
@@ -105,14 +106,13 @@ static void P18ApplyShareCellArtwork(UIShareGroupActivityCell *cell,
     }
 }
 
-static void P18ApplyShareTableArtwork(_UIActivityUserDefaultsActivityCell *cell,
-                                      P18ShareTableArtwork *artwork) {
+static void P18ApplyShareImageViewArtwork(UIView *cell, P18ShareImageViewArtwork *artwork) {
     if (!cell.window || !artwork ||
         objc_getAssociatedObject(cell, &P18ShareCellArtworkKey) != artwork) {
         return;
     }
 
-    UIImageView *imageView = cell.activityImageView;
+    UIImageView *imageView = artwork.imageView;
     UIImage *current = imageView.image;
     P18ShareImageRecord *record = artwork.record;
     if (!current ||
@@ -120,11 +120,11 @@ static void P18ApplyShareTableArtwork(_UIActivityUserDefaultsActivityCell *cell,
         return;
     }
 
-    __weak _UIActivityUserDefaultsActivityCell *weakCell = cell;
-    __weak P18ShareTableArtwork *weakArtwork = artwork;
+    __weak UIView *weakCell = cell;
+    __weak P18ShareImageViewArtwork *weakArtwork = artwork;
     BOOL ready = NO;
     UIImage *output = P18ConsumerDestinationIcon(record.image, record.identifier, record.graphic,
-        YES, ^{ P18ApplyShareTableArtwork(weakCell, weakArtwork); }, &ready);
+        record.table, ^{ P18ApplyShareImageViewArtwork(weakCell, weakArtwork); }, &ready);
     if (ready) {
         artwork.displayedImage = output;
         if (imageView.image.CGImage != output.CGImage) {
@@ -173,14 +173,48 @@ static void P18ObserveShareAppearanceOnce(void) {
                     P18ApplyShareCellArtwork(
                         cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey), NO);
             }
-            for (_UIActivityUserDefaultsActivityCell *cell in P18ShareTableCells().allObjects) {
-                P18ApplyShareTableArtwork(
+            for (UIView *cell in P18ShareImageViewCells().allObjects) {
+                P18ApplyShareImageViewArtwork(
                     cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey));
             }
             if (P18HasHostedShareProvider)
                 P18ScheduleShareReload();
         });
     });
+}
+
+static void P18ClearShareImageViewArtwork(UIView *cell) {
+    objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [P18ShareImageViewCells() removeObject:cell];
+}
+
+static void P18UpdateShareImageViewArtwork(UIView *cell, UIImageView *imageView, BOOL table) {
+    if (!cell.window) {
+        return;
+    }
+
+    UIImage *current = imageView.image;
+    P18ShareImageViewArtwork *artwork = objc_getAssociatedObject(cell, &P18ShareCellArtworkKey);
+    if (artwork.imageView == imageView && current && current == artwork.displayedImage) {
+        return;
+    }
+
+    // Remote destinations use a separate slot and have no tagged image in this view.
+    P18ShareImageRecord *record = P18ShareRecordForImage(current);
+    if (!record || record.table != table) {
+        P18ClearShareImageViewArtwork(cell);
+        return;
+    }
+    if (record != artwork.record || artwork.imageView != imageView) {
+        artwork = [P18ShareImageViewArtwork new];
+        artwork.record = record;
+        artwork.imageView = imageView;
+        objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, artwork,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [P18ShareImageViewCells() addObject:cell];
+        P18ObserveShareAppearanceOnce();
+    }
+    P18ApplyShareImageViewArtwork(cell, artwork);
 }
 
 static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *activity,
@@ -271,47 +305,35 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
 %end
 %end
 
+%group P18UIKitLegacyShareGroupCells
+%hook UIShareGroupActivityCell
+
+- (void)layoutSubviews {
+    %orig;
+    UIShareGroupActivityCell *cell = (UIShareGroupActivityCell *)self;
+    P18UpdateShareImageViewArtwork(cell, cell.activityImageView, NO);
+}
+
+- (void)prepareForReuse {
+    %orig;
+    P18ClearShareImageViewArtwork(self);
+}
+
+%end
+%end
+
 %group P18UIKitShareTableCells
 %hook _UIActivityUserDefaultsActivityCell
 
 - (void)layoutSubviews {
     %orig;
     _UIActivityUserDefaultsActivityCell *cell = (_UIActivityUserDefaultsActivityCell *)self;
-    if (!cell.window) {
-        return;
-    }
-
-    UIImage *current = cell.activityImageView.image;
-    P18ShareTableArtwork *artwork = objc_getAssociatedObject(cell, &P18ShareCellArtworkKey);
-    if (current && current == artwork.displayedImage) {
-        return;
-    }
-
-    // The local table image is set directly on this view. Remote destinations
-    // arrive through the sibling slot view and have no tagged image here.
-    P18ShareImageRecord *record = P18ShareRecordForImage(current);
-    if (!record.table) {
-        objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, nil,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [P18ShareTableCells() removeObject:cell];
-        return;
-    }
-    if (record != artwork.record) {
-        artwork = [P18ShareTableArtwork new];
-        artwork.record = record;
-        objc_setAssociatedObject(cell, &P18ShareCellArtworkKey, artwork,
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [P18ShareTableCells() addObject:cell];
-        P18ObserveShareAppearanceOnce();
-    }
-    P18ApplyShareTableArtwork(cell, artwork);
+    P18UpdateShareImageViewArtwork(cell, cell.activityImageView, YES);
 }
 
 - (void)prepareForReuse {
     %orig;
-    objc_setAssociatedObject(self, &P18ShareCellArtworkKey, nil,
-                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [P18ShareTableCells() removeObject:(_UIActivityUserDefaultsActivityCell *)self];
+    P18ClearShareImageViewArtwork(self);
 }
 
 %end
@@ -408,6 +430,11 @@ void P18InstallShareIconHook(void) {
     if (P18ShareMethodMatches(groupCell, setImage, "v24@0:8@16")) {
         P18ShareSetCellImageImplementation = class_getMethodImplementation(groupCell, setImage);
         %init(P18UIKitShareGroupCells, UIShareGroupActivityCell = groupCell);
+    } else if (P18ShareMethodMatches(groupCell, @selector(activityImageView), "@16@0:8") &&
+               P18ShareMethodMatches(groupCell, @selector(layoutSubviews), "v16@0:8") &&
+               P18ShareMethodMatches(groupCell, @selector(prepareForReuse), "v16@0:8")) {
+        // iOS 15 assigns local artwork to the image view without a cell-level setter.
+        %init(P18UIKitLegacyShareGroupCells, UIShareGroupActivityCell = groupCell);
     }
 
     Class tableCell = objc_getClass("_UIActivityUserDefaultsActivityCell");

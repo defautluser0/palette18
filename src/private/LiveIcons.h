@@ -29,7 +29,7 @@
                                  calendar:(NSCalendar *)calendar
                                    format:(NSInteger)format
                                      size:(CGSize)size
-                                    scale:(CGFloat)scale CF_RETURNS_RETAINED;
+                                    scale:(CGFloat)scale;
 @property (nonatomic, readonly) CGSize canvasSize;
 - (void)_drawIconInContext:(CGContextRef)context iconBase:(UIImage *)iconBase;
 - (UIColor *)_colorForDayOfWeek;

@@ -3,6 +3,17 @@
 @interface UISheetPresentationController (P18PrivateDeclarations)
 @property (nonatomic, strong) UIView *sourceView;
 - (void)_setShouldDismissWhenTappedOutside:(BOOL)dismiss;
+- (void)_invalidateDetents;
+@end
+
+@protocol _UISheetPresentationControllerDetentResolutionContext <NSObject>
+@property (nonatomic, readonly) CGRect _fullHeightPresentedViewFrame;
+@end
+
+@interface UISheetPresentationControllerDetent (P18LegacyDetents)
++ (instancetype)_detentWithIdentifier:(NSString *)identifier
+               resolutionContextBlock:
+                   (CGFloat (^)(id<_UISheetPresentationControllerDetentResolutionContext>))block;
 @end
 
 @interface UIButton (P18PrivateDeclarations)

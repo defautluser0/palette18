@@ -371,16 +371,28 @@ P18SavedAppearanceByUpdatingConfiguration(NSDictionary *savedAppearance,
     [self updatePickerMetrics];
     P18PrepareIconAppearances(self.iconManager);
     __weak typeof(self) weakSelf = self;
-    sheet.detents = @[[UISheetPresentationControllerDetent
-        customDetentWithIdentifier:detentIdentifier
-                          resolver:^CGFloat(
-                              id<UISheetPresentationControllerDetentResolutionContext> context) {
-                              P18CustomizationController *controller = weakSelf;
-                              CGFloat height = [controller.picker desiredDetent];
-                              return controller.samplingColor
-                                         ? -height
-                                         : MIN(height, context.maximumDetentValue);
-                          }]];
+    CGFloat (^resolveHeight)(CGFloat) = ^CGFloat(CGFloat maximumHeight) {
+        P18CustomizationController *controller = weakSelf;
+        CGFloat height = [controller.picker desiredDetent];
+        return controller.samplingColor ? -height : MIN(height, maximumHeight);
+    };
+    if (@available(iOS 16.0, *)) {
+        sheet.detents = @[[UISheetPresentationControllerDetent
+            customDetentWithIdentifier:detentIdentifier
+                              resolver:^CGFloat(
+                                  id<UISheetPresentationControllerDetentResolutionContext>
+                                      context) {
+                                  return resolveHeight(context.maximumDetentValue);
+                              }]];
+    } else if ([UISheetPresentationControllerDetent
+                   respondsToSelector:@selector(_detentWithIdentifier:resolutionContextBlock:)]) {
+        sheet.detents = @[[UISheetPresentationControllerDetent
+             _detentWithIdentifier:detentIdentifier
+            resolutionContextBlock:^CGFloat(
+                id<_UISheetPresentationControllerDetentResolutionContext> context) {
+                return resolveHeight(CGRectGetHeight(context._fullHeightPresentedViewFrame));
+            }]];
+    }
     BOOL pad = root.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad;
     sheet.preferredCornerRadius = pad ? 35.0 : 30.0;
     if ([sheet respondsToSelector:@selector(_setShouldDismissWhenTappedOutside:)]) {
@@ -508,7 +520,7 @@ P18SavedAppearanceByUpdatingConfiguration(NSDictionary *savedAppearance,
     UISheetPresentationController *sheet =
         controller.navigationController.sheetPresentationController;
     [sheet animateChanges:^{
-        [sheet invalidateDetents];
+        [controller invalidateCustomDetentsAnimated:NO];
         content.alpha = 0.0;
     }];
     P18ApplyWallpaperDimming(NO, self.rootController.viewIfLoaded.window.windowScene, YES);
@@ -547,7 +559,7 @@ P18SavedAppearanceByUpdatingConfiguration(NSDictionary *savedAppearance,
     UISheetPresentationController *sheet = navigation.sheetPresentationController;
     if (navigation.presentingViewController && !navigation.isBeingDismissed) {
         [sheet animateChanges:^{
-            [sheet invalidateDetents];
+            [self.picker invalidateCustomDetentsAnimated:NO];
             content.alpha = alpha;
         }];
     } else {

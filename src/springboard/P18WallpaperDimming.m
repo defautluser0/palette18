@@ -31,8 +31,22 @@ static SBWallpaperController *P18NativeWallpaperController(void) {
                : nil;
 }
 
+static NSString *P18ImageWallpaperIdentifier(SBWallpaperController *controller) {
+    PBUIWallpaperConfiguration *home =
+        controller.wallpaperConfigurationManager.homeScreenWallpaperConfiguration;
+    if (!home)
+        return nil;
+    NSData *hash = home.wallpaperImageHashData;
+    return hash.length ? [@"image/" stringByAppendingString:[hash base64EncodedStringWithOptions:0]]
+                       : @"legacy";
+}
+
 NSString *P18CurrentWallpaperIdentifier(void) {
     SBWallpaperController *controller = P18NativeWallpaperController();
+    if (![controller respondsToSelector:@selector(activeVariant)] &&
+        [controller respondsToSelector:@selector(variant)]) {
+        return P18ImageWallpaperIdentifier(controller);
+    }
     for (NSString *name in
          @[@"_activeHomeScreenPosterConfiguration", @"_activeLockScreenPosterConfiguration"]) {
         Ivar ivar = class_getInstanceVariable(controller.class, name.UTF8String);
@@ -53,13 +67,7 @@ NSString *P18CurrentWallpaperIdentifier(void) {
     if (![presenter isMemberOfClass:NSClassFromString(@"PBUIWallpaperViewController")] &&
         ![presenter isMemberOfClass:NSClassFromString(@"PBUIWallpaperRemoteViewController")])
         return nil;
-    PBUIWallpaperConfiguration *home =
-        controller.wallpaperConfigurationManager.homeScreenWallpaperConfiguration;
-    if (!home)
-        return nil;
-    NSData *hash = home.wallpaperImageHashData;
-    return hash.length ? [@"image/" stringByAppendingString:[hash base64EncodedStringWithOptions:0]]
-                       : @"legacy";
+    return P18ImageWallpaperIdentifier(controller);
 }
 
 static void P18SetDimOpacity(UIView *host, CGFloat opacity, BOOL animated) {
@@ -131,6 +139,14 @@ void P18ApplyWallpaperDimming(BOOL dimmed, UIWindowScene *scene, BOOL animated) 
 
     SBWallpaperController *controller = P18NativeWallpaperController();
     UIView *legacyView = [controller _wallpaperViewForVariant:1];
+    if (![controller respondsToSelector:@selector(activeVariant)] &&
+        [controller respondsToSelector:@selector(variant)]) {
+        Class wallpaperViewClass = NSClassFromString(@"SBFWallpaperView");
+        if ([legacyView isKindOfClass:wallpaperViewClass]) {
+            P18SetDimOpacity(legacyView, dimmed && controller.variant == 1 ? 0.4 : 0.0, animated);
+        }
+        return;
+    }
     Class legacyClass = NSClassFromString(@"PBUIWallpaperView");
     if (!legacyClass || ![legacyView isKindOfClass:legacyClass]) {
         return;

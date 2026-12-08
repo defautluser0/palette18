@@ -19,6 +19,7 @@
 + (instancetype)sharedInstance;
 @property (nonatomic, readonly) PBUIWallpaperConfigurationManager *wallpaperConfigurationManager;
 @property (nonatomic) long long activeVariant;
+@property (nonatomic) long long variant;
 - (UIView *)_wallpaperViewForVariant:(long long)variant;
 - (void)_updateForLockScreenPosterConfiguration:(id)lockConfiguration
                   homeScreenPosterConfiguration:(id)homeConfiguration;
@@ -26,6 +27,13 @@
     withOutAnimationFactory:(id)outFactory
          inAnimationFactory:(id)inFactory
                  completion:(id)completion;
+- (void)setVariant:(long long)variant
+    withOutAnimationFactory:(id)outFactory
+         inAnimationFactory:(id)inFactory
+                 completion:(id)completion;
+- (void)wallpaperPresenter:(id)presenter
+    didChangeWallpaperForLocations:(long long)locations
+                 withConfiguration:(id)configuration;
 @end
 
 @interface PRSPosterConfiguration : NSObject

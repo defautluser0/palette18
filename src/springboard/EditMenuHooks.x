@@ -80,7 +80,9 @@ static void P18ConfigureEditMenu(SBRootFolderView *view) {
     button.type = doneButton ? doneButton.type : P18HomeScreenTextButtonType;
     [button setContent:P18LocalizedString(@"Edit")];
     button.accessibilityIdentifier = @"avocado-widget-add-button";
-    [button removeTarget:view action:@selector(widgetButtonTriggered:) forControlEvents:UIControlEventTouchUpInside];
+    [button removeTarget:view
+                  action:@selector(widgetButtonTriggered:)
+        forControlEvents:UIControlEventTouchUpInside | UIControlEventPrimaryActionTriggered];
     button.menu = [UIMenu menuWithTitle:@"" image:nil identifier:identifier options:0 children:items];
     button.showsMenuAsPrimaryAction = YES;
     [view setNeedsLayout];
