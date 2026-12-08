@@ -82,8 +82,8 @@ static UIImage *P18ImageForConsumer(UIImage *source, NSString *sourceIdentifier,
                                     NSString *presentationIdentifier, P18DestinationSurface surface,
                                     BOOL renderImmediately, P18ConsumerIconReadyHandler completion,
                                     BOOL *ready, P18PublishedAppearance *appearanceOverride) {
-    if (!source.CGImage || source.isSymbolImage || !sourceIdentifier.length ||
-        source.renderingMode == UIImageRenderingModeAlwaysTemplate) {
+    if (![source isKindOfClass:UIImage.class] || !source.CGImage || source.isSymbolImage ||
+        !sourceIdentifier.length || source.renderingMode == UIImageRenderingModeAlwaysTemplate) {
         if (ready) {
             *ready = YES;
         }

@@ -30,9 +30,20 @@ typedef NS_OPTIONS(NSUInteger, SBSRelaunchActionOptions) {
 @interface P18PreferencesPageController : UITableViewController
 @end
 
-static NSString *const P18DeveloperURLString = @"https://sayaome.moe";
 static NSString *const P18ProfileCellIdentifier = @"P18ProfileCell";
 static NSString *const P18SourceCellIdentifier = @"P18SourceCell";
+
+typedef struct {
+    NSString *name;
+    NSString *role;
+    NSString *avatarName;
+    NSString *urlString;
+} P18Contributor;
+
+static const P18Contributor P18Contributors[] = {
+    {@"𑣲sayaome", @"Lead Developer", @"sayaome", @"https://sayaome.moe"},
+    {@"rllbe", @"iOS 17 & RootHide", @"rllbe", @"https://github.com/sayaome/palette18/pull/1"},
+};
 
 typedef NS_ENUM(NSInteger, P18SettingsSection) {
     P18SettingsSectionCustomization,
@@ -419,7 +430,13 @@ static NSString *P18BuildLabel(NSString *version) {
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return section == P18SettingsSectionCustomization ? 4 : 1;
+    if (section == P18SettingsSectionCustomization) {
+        return 4;
+    }
+    if (section == P18SettingsSectionContributors) {
+        return sizeof(P18Contributors) / sizeof(P18Contributors[0]);
+    }
+    return 1;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
@@ -460,16 +477,20 @@ static NSString *P18BuildLabel(NSString *version) {
         UITableViewCellStyle style = profile ? UITableViewCellStyleValue1 : UITableViewCellStyleDefault;
         cell = [[UITableViewCell alloc] initWithStyle:style reuseIdentifier:reuseIdentifier];
     }
-    cell.textLabel.text = profile ? @"𑣲sayaome" : @"Source Code";
     if (profile) {
-        cell.detailTextLabel.text = @"Lead Developer";
+        const P18Contributor *contributor = &P18Contributors[indexPath.row];
+        cell.textLabel.text = contributor->name;
+        cell.detailTextLabel.text = contributor->role;
+        cell.imageView.image = [self linkIconNamed:contributor->avatarName];
         cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
         cell.detailTextLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
         cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
         cell.detailTextLabel.adjustsFontSizeToFitWidth = YES;
         cell.detailTextLabel.minimumScaleFactor = 0.8;
+    } else {
+        cell.textLabel.text = @"Source Code";
+        cell.imageView.image = [self linkIconNamed:@"github"];
     }
-    cell.imageView.image = [self linkIconNamed:profile ? @"sayaome" : @"github"];
     BOOL available = profile || self.repositoryURL != nil;
     cell.imageView.tintColor = available ? cell.tintColor : UIColor.labelColor;
     cell.accessoryView = available ? [self externalLinkIndicator] : nil;
@@ -516,8 +537,10 @@ static NSString *P18BuildLabel(NSString *version) {
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == P18SettingsSectionCustomization) return;
-    NSURL *url = indexPath.section == P18SettingsSectionContributors ?
-        [NSURL URLWithString:P18DeveloperURLString] : self.repositoryURL;
+    NSURL *url = self.repositoryURL;
+    if (indexPath.section == P18SettingsSectionContributors) {
+        url = [NSURL URLWithString:P18Contributors[indexPath.row].urlString];
+    }
     if (!url) return;
     [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL success) {
         (void)success;

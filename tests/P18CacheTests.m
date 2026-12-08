@@ -1,11 +1,28 @@
+#import "../src/consumers/P18ConsumerIcons.h"
 #import "../src/consumers/P18SettingsDiskCache.h"
 #import "../src/icons/P18IconRenderingCache.h"
 
 #import <unistd.h>
 
 // Suspend and drain the production queues to make overlapping requests deterministic.
+@class P18IconRenderingRequest;
+
 @interface P18IconRenderingCache (Testing)
 @property (nonatomic, readonly) NSOperationQueue *queue;
+- (UIImage *)renderRequest:(P18IconRenderingRequest *)request;
+@end
+
+@interface P18FailingRenderCache : P18IconRenderingCache
+@property (atomic) BOOL failNextRender;
+@end
+
+@implementation P18FailingRenderCache
+- (UIImage *)renderRequest:(P18IconRenderingRequest *)request {
+    if (!self.failNextRender)
+        return [super renderRequest:request];
+    self.failNextRender = NO;
+    return nil;
+}
 @end
 
 @interface P18SettingsDiskCache (Testing)
@@ -24,6 +41,16 @@ static NSString *testDirectory;
 @implementation P18TemporarySettingsCache
 - (NSString *)directoryPath {
     return testDirectory;
+}
+@end
+
+@interface P18NonUIKitSymbolImage : NSObject
+@property (nonatomic, strong) UIImage *image;
+- (CGImageRef)CGImage;
+@end
+@implementation P18NonUIKitSymbolImage
+- (CGImageRef)CGImage {
+    return self.image.CGImage;
 }
 @end
 
@@ -49,8 +76,17 @@ static UIImage *solidImage(UIColor *color) {
     }];
 }
 
+static void testNonUIKitShareImage(void) {
+    // SharingUI can supply an IFSymbolImage with CGImage and no UIImage methods.
+    P18NonUIKitSymbolImage *symbol = [P18NonUIKitSymbolImage new];
+    symbol.image = solidImage(UIColor.whiteColor);
+    BOOL ready = NO;
+    UIImage *output = P18ConsumerIcon((UIImage *)symbol, @"com.example.app", nil, &ready);
+    NSCAssert((id)output == symbol && ready, @"The native symbol should pass through unchanged");
+}
+
 static void testRenderSubscribers(void) {
-    P18IconRenderingCache *cache = [P18IconRenderingCache new];
+    P18FailingRenderCache *cache = [P18FailingRenderCache new];
     UIImage *source = solidImage(UIColor.whiteColor);
     UIImage *output = solidImage(UIColor.blackColor);
     UITraitCollection *traits = UITraitCollection.currentTraitCollection;
@@ -84,11 +120,11 @@ static void testRenderSubscribers(void) {
                            superseded++;
                        }),
               @"Blue should start cold");
-    NSCAssert(!request(red,
-                       ^{
-                           first++;
-                       }),
-              @"Red replaces pending blue");
+    dispatch_block_t redReady = ^{
+        first++;
+    };
+    NSCAssert(!request(red, redReady), @"Red replaces pending blue");
+    NSCAssert(!request(red, redReady), @"Repeated layout awaits the same red render");
     NSCAssert(!request(red,
                        ^{
                            second++;
@@ -127,6 +163,26 @@ static void testRenderSubscribers(void) {
     [cache.queue waitUntilAllOperationsAreFinished];
     drainMainQueue();
     NSCAssert(pending == 1 && renders == 2, @"A preview hit must preserve an earlier subscriber");
+
+    UIColor *green = UIColor.greenColor;
+    __block NSUInteger retried = 0;
+    dispatch_block_t greenReady = ^{
+        retried++;
+    };
+    cache.failNextRender = YES;
+    NSCAssert(!request(green, greenReady), @"Green should start cold");
+    [cache.queue waitUntilAllOperationsAreFinished];
+    drainMainQueue();
+    NSCAssert(retried == 0, @"An unsuccessful render must not report readiness");
+
+    cache.queue.suspended = YES;
+    NSCAssert(!request(green, greenReady), @"The next display should retry with the same callback");
+    NSCAssert(!request(green, greenReady),
+              @"Repeated layout should still await the retried render");
+    cache.queue.suspended = NO;
+    [cache.queue waitUntilAllOperationsAreFinished];
+    drainMainQueue();
+    NSCAssert(retried == 1 && renders == 3, @"The retried render should notify the view once");
 }
 
 static void testSettingsInvalidation(void) {
@@ -221,10 +277,12 @@ static void testSettingsCacheCleanupRetriesFailedRemoval(void) {
 
 int main(void) {
     @autoreleasepool {
+        testNonUIKitShareImage();
         testRenderSubscribers();
         testSettingsInvalidation();
         testSettingsCacheCleanupRetriesFailedRemoval();
-        puts("Render subscribers and Settings cache invalidation passed.");
+        puts(
+            "Share image pass-through, render subscribers and Settings cache invalidation passed.");
     }
     return 0;
 }

@@ -57,7 +57,7 @@
 @end
 
 @interface SFUIActivityImageProvider : NSObject
-- (void)_handleIconImage:(UIImage *)image
+- (void)_handleIconImage:(id)image
         bundleIdentifier:(NSString *)bundleIdentifier
         activityCategory:(NSInteger)category
      contentSizeCategory:(id)contentSizeCategory

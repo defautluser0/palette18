@@ -1,6 +1,6 @@
 TARGET := iphone:clang:latest:16.0
 ARCHS = arm64 arm64e
-THEOS_PACKAGE_SCHEME = rootless
+THEOS_PACKAGE_SCHEME ?= rootless
 INSTALL_TARGET_PROCESSES = SpringBoard
 
 include $(THEOS)/makefiles/common.mk
@@ -16,6 +16,7 @@ Palette18_FILES = src/Tweak.x \
 	src/springboard/widgets/WidgetSizeHooks.x \
 	src/springboard/icons/IconAppearanceHooks.x \
 	src/springboard/icons/AppSwitcherIconHooks.x \
+	src/springboard/icons/NotificationIconHooks.x \
 	src/springboard/icons/LiveIconAppearanceHooks.x \
 	src/springboard/icons/P18IconAppearance.m \
 	src/springboard/icons/P18IconAppearanceCache.m \
@@ -93,3 +94,11 @@ after-stage::
 	printf '%s\n' '$(_THEOS_INTERNAL_PACKAGE_VERSION)' > "$$pane/PackageVersion.txt" && \
 	base_version=$$(sed -nE 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$$pane/PackageVersion.txt") && \
 	sed "s/@PACKAGE_BASE_VERSION@/$${base_version:-0.0.0}/" prefs/Resources/Info.plist > "$$pane/Info.plist"
+
+ifeq ($(THEOS_PACKAGE_SCHEME),roothide)
+before-package::
+	@for script in postinst postrm; do \
+		file="$(THEOS_STAGING_DIR)/DEBIAN/$$script"; \
+		sed 's|/var/jb/|/|g' "$(THEOS_LAYOUT_DIR)/DEBIAN/$$script" > "$$file" || exit 1; \
+	done
+endif

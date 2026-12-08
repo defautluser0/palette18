@@ -1,3 +1,4 @@
+#import "../private/P18JailbreakPath.h"
 #import "P18SystemIconAssets.h"
 #import "P18TintGraphicArtwork.h"
 
@@ -5,8 +6,9 @@
 #import <ImageIO/ImageIO.h>
 #import <math.h>
 
-static NSString *const P18SystemIconAssetsRoot =
-    @"/var/jb/Library/Application Support/Palette18/SystemIcons";
+static NSString *P18SystemIconAssetsRoot(void) {
+    return P18JailbreakPath(@"/Library/Application Support/Palette18/SystemIcons");
+}
 
 BOOL P18IsSystemGraphicType(NSString *identifier) {
     return [identifier hasPrefix:@"com.apple.graphic-icon."] ||
@@ -19,9 +21,9 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
     if (![identifier hasPrefix:@"com.apple."] ||
         ![identifier isEqualToString:identifier.lastPathComponent])
         return nil;
-    NSString *root = P18IsSystemGraphicType(identifier)
-                         ? [P18SystemIconAssetsRoot stringByAppendingPathComponent:@"GraphicIcons"]
-                         : P18SystemIconAssetsRoot;
+    NSString *root = P18SystemIconAssetsRoot();
+    if (P18IsSystemGraphicType(identifier))
+        root = [root stringByAppendingPathComponent:@"GraphicIcons"];
     NSString *directory = [[root stringByAppendingPathComponent:identifier]
         stringByAppendingPathComponent:surface == P18DestinationShareGrid ? @"HomeScreen"
                                                                           : @"TableUI"];
@@ -153,7 +155,7 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
         }
     }
 
-    NSURL *root = [NSURL fileURLWithPath:P18SystemIconAssetsRoot isDirectory:YES];
+    NSURL *root = [NSURL fileURLWithPath:P18SystemIconAssetsRoot() isDirectory:YES];
     NSURL *directory = [root URLByAppendingPathComponent:bundleIdentifier isDirectory:YES];
     for (NSString *name in renditionNames) {
         NSURL *file = [directory URLByAppendingPathComponent:name isDirectory:NO];
@@ -222,7 +224,7 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
     }
     [names addObject:[NSString stringWithFormat:@"%@.png", stem]];
 
-    NSURL *directory = [[NSURL fileURLWithPath:P18SystemIconAssetsRoot
+    NSURL *directory = [[NSURL fileURLWithPath:P18SystemIconAssetsRoot()
                                    isDirectory:YES] URLByAppendingPathComponent:@"ClockNumbers"
                                                                     isDirectory:YES];
     for (NSString *name in names) {

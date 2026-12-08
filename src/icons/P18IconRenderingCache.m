@@ -347,7 +347,7 @@ P18RenderingRequest(UIImage *artwork, UIImage *mask, NSUInteger sourceRevision,
             work.latestRequest = request;
             work.revision++;
         }
-        if (completion)
+        if (completion && [work.completions indexOfObjectIdenticalTo:completion] == NSNotFound)
             [work.completions addObject:[completion copy]];
         if (NSThread.isMainThread) {
             work.operation.queuePriority = NSOperationQueuePriorityHigh;

@@ -1,14 +1,14 @@
 # <img src="design/Palette18-icon.svg" width="36" height="36" align="absmiddle" alt=""> Palette18
 
-[![iOS 16](https://img.shields.io/badge/iOS-16-555555?logo=apple&logoColor=white)](control)
+[![iOS 16–17](https://img.shields.io/badge/iOS-16%E2%80%9317-555555?logo=apple&logoColor=white)](control)
 [![Rootless jailbreak](https://img.shields.io/badge/jailbreak-rootless-555555)](Makefile)
 [![MIT License](https://img.shields.io/badge/license-MIT-0075C2)](LICENSE)
 
-Palette18 brings iOS 18’s Home Screen customization to iOS 16, with a few extras in Settings.
+Palette18 brings iOS 18’s Home Screen customization to iOS 16 and iOS 17, with a few extras in Settings.
 
 Tested on iPhone SE (2nd generation, iOS 16.5.1) and iPhone X (iOS 16.7.16).
 
-![The same Weather and Calendar widgets and app icons in Light, Dark, and Tinted modes](design/Palette18-appearances.svg)
+![Home Screen styles across iOS and iPadOS](design/Palette18-appearances.svg)
 
 ## A bit more detail
 
@@ -32,7 +32,13 @@ make package TARGET_CODESIGN=/usr/bin/codesign TARGET_CODESIGN_FLAGS='--force --
 
 The rootless `.deb` is written to `packages/`. The iOS 18 system icons are already included. If for any reason you need the icon extractor (and, of course, its lovely tests), see the [scripts README](scripts/README.md).
 
-## License & Credits
+Use [RootHide Theos](https://github.com/roothide/theos) to build the RootHide package. Set `THEOS` to that checkout and pass `THEOS_PACKAGE_SCHEME=roothide` to `make package`. Run `make clean` before switching package schemes in the same build directory.
+
+## Kudos
+
+- **rllbe** for iOS 17 and RootHide support, along with bringing icon styles to notifications. ([#1](https://github.com/sayaome/palette18/pull/1))
+
+## License
 
 Palette18’s source code is licensed under the [MIT License](LICENSE).
 

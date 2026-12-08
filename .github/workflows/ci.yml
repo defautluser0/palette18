@@ -32,18 +32,24 @@ jobs:
 
   package:
     runs-on: macos-26
-    env:
-      THEOS: ${{ github.workspace }}/.ci/theos
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - name: Check out Theos
+      - name: Check out rootless Theos
         uses: actions/checkout@v6
         with:
           repository: theos/theos
           ref: 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
-          path: .ci/theos
+          path: .ci/theos-rootless
+          submodules: recursive
+          persist-credentials: false
+      - name: Check out RootHide Theos
+        uses: actions/checkout@v6
+        with:
+          repository: roothide/theos
+          ref: 958fea4f779943505b15b93c88bb4db8d97b346d
+          path: .ci/theos-roothide
           submodules: recursive
           persist-credentials: false
       - name: Check out the patched iOS 16.5 SDK
@@ -52,15 +58,16 @@ jobs:
           repository: theos/sdks
           ref: 0222fd5413cf4b9af096f37b4621afa2688572f7
           sparse-checkout: iPhoneOS16.5.sdk
-          path: .ci/theos/sdks
+          path: .ci/sdks
           persist-credentials: false
       - name: Install packaging tools
         run: brew install make dpkg xz pngcheck
-      - name: Build package
+      - name: Build packages
         id: build
         shell: bash
         run: |
-          args=(TARGET=iphone:clang:16.5:16.0 TARGET_CODESIGN=/usr/bin/codesign 'TARGET_CODESIGN_FLAGS=--force --sign -')
+          args=(TARGET=iphone:clang:16.5:16.0 "THEOS_SDKS_PATH=$GITHUB_WORKSPACE/.ci/sdks"
+            TARGET_CODESIGN=/usr/bin/codesign 'TARGET_CODESIGN_FLAGS=--force --sign -')
           number='(0|[1-9][0-9]*)'
           release_tag="^v${number}[.]${number}[.]${number}$"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
@@ -79,35 +86,45 @@ jobs:
             fi
             version="$prefix.$(git rev-parse --short=7 HEAD)"
           fi
-          gmake package "${args[@]}" "PACKAGE_VERSION=$version"
+          for scheme in rootless roothide; do
+            export THEOS="$GITHUB_WORKSPACE/.ci/theos-$scheme"
+            gmake clean "${args[@]}" "THEOS_PACKAGE_SCHEME=$scheme"
+            gmake package "${args[@]}" "THEOS_PACKAGE_SCHEME=$scheme" "PACKAGE_VERSION=$version"
+          done
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Verify package
+      - name: Verify packages
         shell: bash
         env:
           EXPECTED_VERSION: ${{ steps.build.outputs.version }}
         run: |
           shopt -s nullglob
           packages=(packages/*.deb)
-          [[ ${#packages[@]} == 1 ]]
-          deb=${packages[0]}
-          [[ $(dpkg-deb -f "$deb" Package) == moe.sayaome.palette18 ]]
-          [[ $(dpkg-deb -f "$deb" Architecture) == iphoneos-arm64 ]]
-          version=$(dpkg-deb -f "$deb" Version)
-          [[ "$version" == "$EXPECTED_VERSION" ]]
-          [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)([~+-].*)?$ ]]
+          [[ ${#packages[@]} == 2 ]]
+          [[ "$EXPECTED_VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+)([~+-].*)?$ ]]
           base_version=${BASH_REMATCH[1]}
 
-          dpkg-deb -x "$deb" "$RUNNER_TEMP/package"
-          library="$RUNNER_TEMP/package/var/jb/Library"
-          find "$library" -type f -name '*.png' -exec pngcheck -q {} +
-          pane="$library/PreferenceBundles/Palette18Preferences.bundle"
-          [[ $(cat "$pane/PackageVersion.txt") == "$version" ]]
-          [[ $(plutil -extract CFBundleShortVersionString raw "$pane/Info.plist") == "$base_version" ]]
-          for binary in "$library/MobileSubstrate/DynamicLibraries/Palette18.dylib" "$pane/Palette18Preferences"; do
-            lipo "$binary" -verify_arch arm64 arm64e
-            # Theos signs each Mach-O before it stages the preference bundle's resources.
-            cp "$binary" "$RUNNER_TEMP/verify-macho"
-            codesign --verify --all-architectures "$RUNNER_TEMP/verify-macho"
+          for arch in iphoneos-arm64 iphoneos-arm64e; do
+            deb="packages/moe.sayaome.palette18_${EXPECTED_VERSION}_${arch}.deb"
+            [[ $(dpkg-deb -f "$deb" Package) == moe.sayaome.palette18 ]]
+            [[ $(dpkg-deb -f "$deb" Architecture) == "$arch" ]]
+            [[ $(dpkg-deb -f "$deb" Version) == "$EXPECTED_VERSION" ]]
+
+            extracted="$RUNNER_TEMP/package-$arch"
+            dpkg-deb -x "$deb" "$extracted"
+            library="$extracted/Library"
+            if [[ "$arch" == iphoneos-arm64 ]]; then
+              library="$extracted/var/jb/Library"
+            fi
+            find "$library" -type f -name '*.png' -exec pngcheck -q {} +
+            pane="$library/PreferenceBundles/Palette18Preferences.bundle"
+            [[ $(cat "$pane/PackageVersion.txt") == "$EXPECTED_VERSION" ]]
+            [[ $(plutil -extract CFBundleShortVersionString raw "$pane/Info.plist") == "$base_version" ]]
+            for binary in "$library/MobileSubstrate/DynamicLibraries/Palette18.dylib" "$pane/Palette18Preferences"; do
+              lipo "$binary" -verify_arch arm64 arm64e
+              # Theos signs each Mach-O before it stages the preference bundle's resources.
+              cp "$binary" "$RUNNER_TEMP/verify-macho"
+              codesign --verify --all-architectures "$RUNNER_TEMP/verify-macho"
+            done
           done
       - uses: actions/upload-artifact@v7
         with:

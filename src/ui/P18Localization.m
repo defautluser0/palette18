@@ -1,12 +1,12 @@
 #import "P18Localization.h"
-#import <rootless.h>
+#import "../private/P18JailbreakPath.h"
 
 NSBundle *P18ResourceBundle(void) {
     static NSBundle *bundle;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         bundle = [NSBundle
-            bundleWithPath:ROOT_PATH_NS(@"/Library/Application Support/Palette18.bundle")];
+            bundleWithPath:P18JailbreakPath(@"/Library/Application Support/Palette18.bundle")];
     });
     return bundle;
 }

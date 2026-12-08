@@ -16,6 +16,7 @@ sources=(
     src/customization/P18PublishedAppearance.m src/customization/P18AppearanceNotification.m
     src/customization/P18TweakPreferences.m src/consumers/P18Settings*Sources.m
     src/consumers/P18SettingsDiskCache.m tests/P18CacheTests.m
+    src/consumers/P18ConsumerIcons.m src/icons/P18PreferencePaneArtwork.m
 )
 objects=()
 for source in "${sources[@]}"; do

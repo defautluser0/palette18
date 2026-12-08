@@ -19,6 +19,7 @@
             P18InstallWidgetSizeHooks();
             P18InstallIconAppearanceHooks();
             P18InstallLiveIconAppearanceHooks();
+            P18InstallNotificationIconHooks();
         } else if ([NSProcessInfo.processInfo.processName isEqualToString:@"sharingd"]) {
             P18InstallShareExtensionIconHook();
         } else {

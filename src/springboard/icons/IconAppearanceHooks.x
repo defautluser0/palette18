@@ -201,7 +201,7 @@ void P18NotifyIconAppearanceChanged(SBHIconImageCache *cache, SBIcon *icon) {
     P18AppSwitcherIconDidChange(cache, icon);
 }
 
-%group IconAppearance
+%group IconAppearanceLegacyRead
 %hook SBHIconImageCache
 // The native imageForIcon: wrapper falls back to a generic image when its
 // realImageForIcon: call misses. Only the real artwork belongs to our cache.
@@ -212,6 +212,30 @@ void P18NotifyIconAppearanceChanged(SBHIconImageCache *cache, SBIcon *icon) {
     @try { image = %orig; } @finally { P18NativeImageReads = read.previous; }
     return outer ? P18AppearanceImageForCache(self, icon, image, NO) : image;
 }
+%end
+%end
+
+%group IconAppearanceOptionsRead
+%hook SBHIconImageCache
+- (UIImage *)realImageForIcon:(SBIcon *)icon options:(NSUInteger)options {
+    P18NativeImageRead read;
+    BOOL outer = P18BeginNativeImageRead(&read, self, icon);
+    UIImage *image;
+    @try { image = %orig(icon, options); } @finally { P18NativeImageReads = read.previous; }
+    return outer ? P18AppearanceImageForCache(self, icon, image, NO) : image;
+}
+- (UIImage *)unmaskedImageForIcon:(SBIcon *)icon options:(NSUInteger)options {
+    P18NativeImageRead read;
+    BOOL outer = P18BeginNativeImageRead(&read, self, icon);
+    UIImage *image;
+    @try { image = %orig(icon, options); } @finally { P18NativeImageReads = read.previous; }
+    return outer ? P18AppearanceImageForCache(self, icon, image, YES) : image;
+}
+%end
+%end
+
+%group IconAppearance
+%hook SBHIconImageCache
 - (UIImage *)cachedImageForIcon:(SBIcon *)icon {
     P18NativeImageRead read;
     BOOL outer = P18BeginNativeImageRead(&read, self, icon);
@@ -427,7 +451,7 @@ static BOOL P18IconAppearanceMethodMatches(Class cls, SEL selector, const char *
 
 void P18InstallIconAppearanceHooks(void) {
     Class cache = NSClassFromString(@"SBHIconImageCache");
-    for (NSString *name in @[@"imageForIcon:", @"realImageForIcon:", @"cachedImageForIcon:",
+    for (NSString *name in @[@"imageForIcon:", @"cachedImageForIcon:",
         @"unmaskedImageForIcon:", @"cachedUnmaskedImageForIcon:",
         @"cacheImageForIcon:options:completionHandler:", @"notifyObserversOfUpdateForIcon:",
         @"purgeCachedImagesForIcons:", @"purgeAllCachedImages"]) {
@@ -435,6 +459,15 @@ void P18InstallIconAppearanceHooks(void) {
             NSLog(@"Palette18: native icon appearance cache unavailable (%@)", name);
             return;
         }
+    }
+    if (P18IconAppearanceMethodMatches(cache, @selector(realImageForIcon:options:), "@32@0:8@16Q24") &&
+        P18IconAppearanceMethodMatches(cache, @selector(unmaskedImageForIcon:options:), "@32@0:8@16Q24")) {
+        %init(IconAppearanceOptionsRead);
+    } else if (P18IconAppearanceMethodMatches(cache, @selector(realImageForIcon:), "@24@0:8@16")) {
+        %init(IconAppearanceLegacyRead);
+    } else {
+        NSLog(@"Palette18: native icon appearance cache unavailable (real image accessor)");
+        return;
     }
     %init(IconAppearance);
     P18InstallAppSwitcherIconHooks();
