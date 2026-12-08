@@ -16,18 +16,34 @@ static BOOL P18SpecifierHasCellClass(id cellClass, NSString *name) {
 NSString *P18SettingsUsageIconIdentifierForSpecifier(PSSpecifier *specifier) {
     id cellClass = [specifier propertyForKey:@"cellClass"];
     if (P18SpecifierHasCellClass(cellClass, @"PLBatteryUIDisplayTableCell")) {
-        // BatteryUsageUI on 22H374 forwards the bundle ID to PSLazyIconAppID
-        // for type 0 (application). Other types use separate graphic sources.
         NSDictionary *entry = [specifier propertyForKey:@"APP_ENERGY_ENTRY"];
         if (![entry isKindOfClass:NSDictionary.class])
             return nil;
         NSNumber *kind = entry[@"PLBatteryUIAppTypeKey"];
-        if (![kind isKindOfClass:NSNumber.class] || kind.integerValue != 0)
-            return nil;
         NSString *identifier = entry[@"PLBatteryUIAppBundleIDKey"];
-        return [identifier isKindOfClass:NSString.class] && identifier.length ? identifier : nil;
+        if (![kind isKindOfClass:NSNumber.class] || ![identifier isKindOfClass:NSString.class] ||
+            !identifier.length)
+            return nil;
+        if (kind.integerValue == 0)
+            return identifier;
+
+        // BatteryUsageUI 19D52 and 22H374 use these keys for system activity.
+        if ([identifier isEqualToString:@"Flashlight"])
+            return @"com.apple.graphic-icon.flashlight";
+        if ([identifier isEqualToString:@"HLS"]) {
+            return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad
+                       ? @"com.apple.graphic-icon.apps-on-ipad"
+                       : @"com.apple.graphic-icon.apps-on-iphone";
+        }
+        if ([identifier isEqualToString:@"PoorCellCondition"])
+            return @"com.apple.graphic-icon.cellular-settings";
+        if ([identifier isEqualToString:@"EN"])
+            return @"com.apple.graphic-icon.exposure-notifications";
+        return nil;
     }
 
+    if (P18SpecifierHasCellClass(cellClass, @"STStorageSystemCell"))
+        return @"com.apple.graphic-icon.internal-drive";
     if (!P18SpecifierHasCellClass(cellClass, @"STStorageAppCell"))
         return nil;
     id<P18StorageAppIconSource> storageApp = [specifier propertyForKey:@"stStorageApp"];
