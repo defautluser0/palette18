@@ -1,5 +1,6 @@
 #import "../src/consumers/P18ConsumerIcons.h"
 #import "../src/consumers/P18SettingsDiskCache.h"
+#import "../src/customization/P18AppearanceNotification.h"
 #import "../src/icons/P18IconRenderingCache.h"
 
 #import <unistd.h>
@@ -188,10 +189,27 @@ static void testRenderSubscribers(void) {
 static void testSettingsInvalidation(void) {
     testDirectory = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     P18SettingsDiskCache *cache = [P18TemporarySettingsCache new];
+    BOOL valid = NO;
+    uint64_t withAssets = P18EncodeAppearance(P18IconImageStyleDark, nil, YES, &valid);
+    NSCAssert(valid && withAssets == UINT64_C(0xA540000000000000),
+              @"The default mode must retain the existing appearance and cache identity");
+    uint64_t withoutAssets = P18EncodeAppearance(P18IconImageStyleDark, nil, NO, &valid);
+    P18IconImageStyle decodedStyle;
+    NSCAssert(valid && P18DecodeAppearance(withoutAssets, &decodedStyle, NULL) &&
+                  decodedStyle == P18IconImageStyleDark &&
+                  P18AppearanceUsesIOS18IconAssets(withAssets) &&
+                  !P18AppearanceUsesIOS18IconAssets(withoutAssets),
+              @"Disabling bundled assets must preserve the selected appearance");
     P18PublishedAppearance *dark =
-        [[P18PublishedAppearance alloc] initWithState:1 style:P18IconImageStyleDark tint:nil];
+        [[P18PublishedAppearance alloc] initWithState:withAssets
+                                                style:P18IconImageStyleDark
+                                                 tint:nil];
+    P18PublishedAppearance *darkWithoutAssets =
+        [[P18PublishedAppearance alloc] initWithState:withoutAssets
+                                                style:P18IconImageStyleDark
+                                                 tint:nil];
     UIImage *old = solidImage(UIColor.redColor), *current = solidImage(UIColor.blueColor);
-    NSString *row = @"PreferenceLoader/Test/Settings.png";
+    NSString *row = @"com.apple.Preferences";
     UITraitCollection *traits = UITraitCollection.currentTraitCollection;
     void (^store)(UIImage *) = ^(UIImage *source) {
         [cache storeImage:source sourceImage:source identifier:row appearance:dark traits:traits];
@@ -217,6 +235,11 @@ static void testSettingsInvalidation(void) {
     store(old);
     P18SettingsCachedIcon *stale = read();
     NSCAssert(stale.image == old, @"Expected the original memory entry");
+    NSCAssert(![cache entryForIdentifier:row
+                              appearance:darkWithoutAssets
+                          referenceImage:old
+                                  traits:traits],
+              @"Selecting native artwork must not reuse cached bundled artwork");
     NSFileManager *files = NSFileManager.defaultManager;
     NSArray<NSString *> *entries = [files contentsOfDirectoryAtPath:testDirectory error:nil];
     NSCAssert(entries.count == 1, @"Expected one disk entry");

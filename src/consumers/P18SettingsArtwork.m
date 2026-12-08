@@ -18,6 +18,7 @@
 @property (nonatomic, strong) UIImage *providedImage;
 @property (nonatomic, strong) UIImage *source;
 @property (nonatomic) BOOL usesBundledSource;
+@property (nonatomic) BOOL allowsBundledAppArtwork;
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) UIImage *renderedImage;
 @property (nonatomic, strong) P18PublishedAppearance *renderedAppearance;
@@ -139,10 +140,20 @@ static void P18SetSettingsArtwork(PSTableCell *cell, UIImage *image) {
                                                                      image);
 }
 
+static BOOL P18SettingsMayUseBundledAppArtwork(NSString *identifier) {
+    return [identifier hasPrefix:@"com.apple."] && !P18IsSystemGraphicType(identifier);
+}
+
 static void P18RefreshSettingsArtwork(PSTableCell *cell) {
     P18SettingsArtwork *artwork = objc_getAssociatedObject(cell, &P18SettingsArtworkKey);
     if (artwork && [artwork.identifier isEqualToString:P18SettingsIdentifier(cell)]) {
-        [artwork applyToCell:cell needsPlaceholder:NO];
+        BOOL allowsBundledAppArtwork =
+            P18SettingsMayUseBundledAppArtwork(artwork.identifier) && P18IOS18IconAssetsAreActive();
+        if (artwork.allowsBundledAppArtwork == allowsBundledAppArtwork) {
+            [artwork applyToCell:cell needsPlaceholder:NO];
+        } else {
+            [cell setIcon:artwork.providedImage];
+        }
         return;
     }
     // A built-in plugin can supply its icon before Settings finishes binding
@@ -166,6 +177,15 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
     if (!NSThread.isMainThread)
         return NO;
     NSString *identifier = P18SettingsIdentifier(cell);
+    BOOL allowsBundledAppArtwork =
+        P18SettingsMayUseBundledAppArtwork(identifier) && P18IOS18IconAssetsAreActive();
+    P18SettingsArtwork *artwork = objc_getAssociatedObject(cell, &P18SettingsArtworkKey);
+    if (artwork && artwork.allowsBundledAppArtwork != allowsBundledAppArtwork) {
+        [artwork cancelPreparation];
+        objc_setAssociatedObject(cell, &P18SettingsArtworkKey, nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        artwork = nil;
+    }
     UIImage *placeholder = identifier && icon.CGImage ? cell.blankIcon : nil;
     BOOL isPlaceholder = placeholder && P18SettingsImagesMatch(icon, placeholder);
     UIImage *baseline =
@@ -177,9 +197,8 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
         if ([native isKindOfClass:UIImage.class] && native.CGImage &&
             !P18SettingsImagesMatch(native, placeholder))
             return P18HandleSettingsIcon(cell, native);
-        P18SettingsArtwork *existing = objc_getAssociatedObject(cell, &P18SettingsArtworkKey);
-        if (existing && [existing.identifier isEqualToString:identifier]) {
-            [existing applyToCell:cell needsPlaceholder:NO];
+        if ([artwork.identifier isEqualToString:identifier]) {
+            [artwork applyToCell:cell needsPlaceholder:NO];
             return YES;
         }
         if (baseline) {
@@ -189,9 +208,8 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
         return NO;
     }
     if (isPlaceholder && !baseline) {
-        P18SettingsArtwork *existing = objc_getAssociatedObject(cell, &P18SettingsArtworkKey);
-        if (existing && [existing.identifier isEqualToString:identifier]) {
-            [existing applyToCell:cell needsPlaceholder:NO];
+        if ([artwork.identifier isEqualToString:identifier]) {
+            [artwork applyToCell:cell needsPlaceholder:NO];
             return YES;
         }
         P18PublishedAppearance *appearance = P18ReadPublishedAppearance();
@@ -217,7 +235,6 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
         return NO;
     }
 
-    P18SettingsArtwork *artwork = objc_getAssociatedObject(cell, &P18SettingsArtworkKey);
     BOOL newIcon = ![artwork.identifier isEqualToString:identifier];
     if (newIcon || !P18SettingsImagesMatch(artwork.providedImage, icon)) {
         baseline =
@@ -235,6 +252,7 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
         // iOS 18 table source uses display scale even for a 2x iOS 16 image.
         artwork.providedImage = icon;
         artwork.usesBundledSource = baseline != nil;
+        artwork.allowsBundledAppArtwork = allowsBundledAppArtwork;
         artwork.source =
             baseline ?: P18SettingsTableSource(icon, identifier, cell.traitCollection.displayScale);
         artwork.identifier = identifier;
@@ -469,10 +487,26 @@ BOOL P18HandleSettingsIcon(PSTableCell *cell, UIImage *icon) {
                             [artwork applyToCell:cell needsPlaceholder:NO];
                     }
                 }];
+    __block BOOL usesIOS18IconAssets = P18IOS18IconAssetsAreActive();
     P18ObservePublishedAppearance(^{
         dispatch_async(dispatch_get_main_queue(), ^{
-            for (PSTableCell *cell in P18SettingsVisibleCells().allObjects)
-                P18RefreshSettingsArtwork(cell);
+            BOOL usesAssets = P18IOS18IconAssetsAreActive();
+            BOOL artworkSourceChanged = usesAssets != usesIOS18IconAssets;
+            usesIOS18IconAssets = usesAssets;
+            for (PSTableCell *cell in P18SettingsVisibleCells().allObjects) {
+                BOOL hasArtwork = objc_getAssociatedObject(cell, &P18SettingsArtworkKey) != nil;
+                PSSpecifier *specifier =
+                    artworkSourceChanged && !hasArtwork &&
+                            P18SettingsMayUseBundledAppArtwork(P18SettingsIdentifier(cell))
+                        ? P18SettingsSpecifier(cell)
+                        : nil;
+                if (specifier) {
+                    // A placeholder can display a disk hit before the native icon arrives.
+                    [cell refreshCellContentsWithSpecifier:specifier];
+                } else {
+                    P18RefreshSettingsArtwork(cell);
+                }
+            }
         });
     });
     P18ObserveTweakIconStylingPreference(^{

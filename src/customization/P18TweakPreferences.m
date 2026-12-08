@@ -13,6 +13,7 @@ static const char P18AutomaticWallpaperDimmingNotification[] =
 typedef NS_OPTIONS(NSUInteger, P18PreferenceOptions) {
     P18OptionEnabled = 1 << 0,
     P18OptionTintWidgets = 1 << 1,
+    P18OptionSkipIOS18IconAssets = 1 << 2,
 };
 
 static BOOL P18PreferenceEnabled(CFStringRef key) {
@@ -42,15 +43,20 @@ BOOL P18AutomaticWallpaperDimmingIsEnabled(void) {
     return P18PreferenceEnabled(CFSTR("DimWallpaperInAutomatic"));
 }
 
+BOOL P18IOS18IconAssetsAreEnabled(void) {
+    return P18PreferenceEnabled(CFSTR("UseIOS18IconAssets"));
+}
+
 static P18PreferenceOptions P18SavedOptions(void) {
     return (P18TweakIsEnabled() ? P18OptionEnabled : 0) |
-           (P18WidgetTintIsEnabled() ? P18OptionTintWidgets : 0);
+           (P18WidgetTintIsEnabled() ? P18OptionTintWidgets : 0) |
+           (P18IOS18IconAssetsAreEnabled() ? 0 : P18OptionSkipIOS18IconAssets);
 }
 
 static P18PreferenceOptions P18LaunchOptions(void) {
     NSNumber *options =
         CFBridgingRelease(CFPreferencesCopyAppValue(P18LaunchOptionsKey, P18PreferencesDomain));
-    // Older builds always ran with both features on.
+    // Older builds ran with the default artwork and both options on.
     return [options isKindOfClass:NSNumber.class] ? options.unsignedIntegerValue
                                                   : P18OptionEnabled | P18OptionTintWidgets;
 }
@@ -70,6 +76,10 @@ BOOL P18TweakWasEnabledAtLaunch(void) {
     return (P18LaunchOptions() & P18OptionEnabled) != 0;
 }
 
+BOOL P18IOS18IconAssetsWereEnabledAtLaunch(void) {
+    return (P18LaunchOptions() & P18OptionSkipIOS18IconAssets) == 0;
+}
+
 BOOL P18PreferencesRequireRespring(void) {
     CFPreferencesAppSynchronize(P18PreferencesDomain);
     return P18SavedOptions() != P18LaunchOptions();
@@ -77,6 +87,10 @@ BOOL P18PreferencesRequireRespring(void) {
 
 BOOL P18SetTweakEnabled(BOOL enabled) {
     return P18SavePreference(CFSTR("Enabled"), enabled);
+}
+
+BOOL P18SetIOS18IconAssetsEnabled(BOOL enabled) {
+    return P18SavePreference(CFSTR("UseIOS18IconAssets"), enabled);
 }
 
 BOOL P18SetWidgetTintEnabled(BOOL enabled) {

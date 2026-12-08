@@ -1,5 +1,6 @@
 #import "P18PublishedAppearance.h"
 #import "P18AppearanceNotification.h"
+#import "P18TweakPreferences.h"
 
 #import <notify.h>
 
@@ -24,7 +25,8 @@
 BOOL P18PublishAppearance(P18IconImageStyle style, UIColor *tint) {
     static uint64_t lastPostedState;
     BOOL valid = NO;
-    uint64_t state = P18EncodeAppearance(style, tint, &valid);
+    uint64_t state =
+        P18EncodeAppearance(style, tint, P18IOS18IconAssetsWereEnabledAtLaunch(), &valid);
     int token = P18AppearanceStateToken();
     if (!NSThread.isMainThread || !valid || token < 0) {
         return NO;
@@ -41,6 +43,21 @@ BOOL P18PublishAppearance(P18IconImageStyle style, UIColor *tint) {
     }
     lastPostedState = state;
     return YES;
+}
+
+BOOL P18IOS18IconAssetsAreActive(void) {
+    static BOOL springBoard;
+    static BOOL springBoardUsesIOS18IconAssets;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        springBoard =
+            [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.apple.springboard"];
+        if (springBoard)
+            springBoardUsesIOS18IconAssets = P18IOS18IconAssetsWereEnabledAtLaunch();
+    });
+    // SpringBoard prepares its first icons before publishing their appearance.
+    return springBoard ? springBoardUsesIOS18IconAssets
+                       : P18AppearanceUsesIOS18IconAssets(P18ReadPublishedAppearance().state);
 }
 
 BOOL P18ObservePublishedAppearance(dispatch_block_t handler) {

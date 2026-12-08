@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT BOOL P18PublishAppearance(P18IconImageStyle style, UIColor *_Nullable tint);
 FOUNDATION_EXPORT P18PublishedAppearance *_Nullable P18ReadPublishedAppearance(void);
+FOUNDATION_EXPORT BOOL P18IOS18IconAssetsAreActive(void);
 FOUNDATION_EXPORT BOOL P18ObservePublishedAppearance(dispatch_block_t handler);
 
 NS_ASSUME_NONNULL_END

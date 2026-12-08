@@ -9,7 +9,8 @@ static const uint64_t P18AppearanceStateMagic = UINT64_C(0xA5) << 56;
 static const uint64_t P18AppearanceStateMagicMask = UINT64_C(0xFF) << 56;
 static const uint64_t P18AppearanceStyleMask = UINT64_C(0x3) << 54;
 static const uint64_t P18AppearanceRGBMask = (UINT64_C(1) << 48) - 1;
-static const uint64_t P18AppearanceReservedMask = (UINT64_C(1) << 6) - 1;
+static const uint64_t P18AppearanceSkipIOS18IconAssets = UINT64_C(1) << 5;
+static const uint64_t P18AppearanceReservedMask = (UINT64_C(1) << 5) - 1;
 
 int P18AppearanceStateToken(void) {
     static int token = -1;
@@ -26,7 +27,8 @@ static uint16_t P18QuantizeTintComponent(CGFloat component) {
     return (uint16_t)llround(MIN(1, MAX(0, component)) * UINT16_MAX);
 }
 
-uint64_t P18EncodeAppearance(P18IconImageStyle style, UIColor *tint, BOOL *valid) {
+uint64_t P18EncodeAppearance(P18IconImageStyle style, UIColor *tint, BOOL usesIOS18IconAssets,
+                             BOOL *valid) {
     if (valid) {
         *valid = NO;
     }
@@ -34,6 +36,8 @@ uint64_t P18EncodeAppearance(P18IconImageStyle style, UIColor *tint, BOOL *valid
         return 0;
     }
     uint64_t state = P18AppearanceStateMagic | ((uint64_t)style << 54);
+    if (!usesIOS18IconAssets)
+        state |= P18AppearanceSkipIOS18IconAssets;
     if (style == P18IconImageStyleTinted) {
         CGFloat red, green, blue;
         if (![tint getRed:&red green:&green blue:&blue alpha:NULL] || !isfinite(red) ||
@@ -76,6 +80,10 @@ BOOL P18DecodeAppearance(uint64_t state, P18IconImageStyle *style, UIColor **tin
         *tint = decodedTint;
     }
     return YES;
+}
+
+BOOL P18AppearanceUsesIOS18IconAssets(uint64_t state) {
+    return (state & P18AppearanceSkipIOS18IconAssets) == 0;
 }
 
 BOOL P18ReadCurrentIconStyle(P18IconImageStyle *style, UIColor **tint) {
