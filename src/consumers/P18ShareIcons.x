@@ -35,16 +35,29 @@ static BOOL P18HasHostedShareProvider;
 @implementation P18ShareImageViewArtwork
 @end
 
-static NSCache<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
-    static NSCache<NSValue *, P18ShareImageRecord *> *records;
+static NSMutableDictionary<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
+    static NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        records = [NSCache new];
-        // The value retains the source image, so its CGImage address cannot be
-        // recycled while a wrapper-to-cell lookup is still cached.
-        records.countLimit = 256;
-    });
+    dispatch_once(&once, ^{ records = [NSMutableDictionary new]; });
     return records;
+}
+
+static void P18StoreShareImageRecord(P18ShareImageRecord *record) {
+    static NSMutableOrderedSet<NSValue *> *order;
+    NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records = P18ShareImageRecords();
+    NSValue *key = [NSValue valueWithPointer:(const void *)record.image.CGImage];
+    @synchronized(records) {
+        if (!order) order = [NSMutableOrderedSet new];
+        // UIKit can reuse CGImages after a lock even if NSCache evicts the tags.
+        // Retaining the source also prevents its CGImage address from being reused.
+        [order removeObject:key];
+        [order addObject:key];
+        records[key] = record;
+        if (order.count > 64) {
+            [records removeObjectForKey:order.firstObject];
+            [order removeObjectAtIndex:0];
+        }
+    }
 }
 
 static NSHashTable<UIShareGroupActivityCell *> *P18ShareCells(void) {
@@ -69,9 +82,11 @@ static P18ShareImageRecord *P18ShareRecordForImage(UIImage *image) {
     if (!cgImage) {
         return nil;
     }
-    P18ShareImageRecord *record = [P18ShareImageRecords()
-        objectForKey:[NSValue valueWithPointer:(const void *)cgImage]];
-    return record.image.CGImage == cgImage ? record : nil;
+    NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records = P18ShareImageRecords();
+    @synchronized(records) {
+        P18ShareImageRecord *record = records[[NSValue valueWithPointer:(const void *)cgImage]];
+        return record.image.CGImage == cgImage ? record : nil;
+    }
 }
 
 static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic, BOOL table) {
@@ -83,8 +98,7 @@ static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic,
     record.identifier = identifier;
     record.graphic = graphic;
     record.table = table;
-    [P18ShareImageRecords() setObject:record
-                               forKey:[NSValue valueWithPointer:(const void *)image.CGImage]];
+    P18StoreShareImageRecord(record);
     // The provider returns before the collection view constructs its cells.
     P18ConsumerDestinationIcon(image, identifier, graphic, table, nil, NULL);
 }
