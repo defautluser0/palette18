@@ -1,12 +1,12 @@
 # <img src="design/Palette18-icon.svg" width="36" height="36" align="absmiddle" alt=""> Palette18
 
-[![iOS 16–17](https://img.shields.io/badge/iOS-16%E2%80%9317-555555?logo=apple&logoColor=white)](control)
+[![iOS 15–17](https://img.shields.io/badge/iOS-15%E2%80%9317-555555?logo=apple&logoColor=white)](control)
 [![Rootless jailbreak](https://img.shields.io/badge/jailbreak-rootless-555555)](Makefile)
 [![MIT License](https://img.shields.io/badge/license-MIT-0075C2)](LICENSE)
 
-Palette18 brings iOS 18’s Home Screen customization to iOS 16 and iOS 17, with a few extras in Settings.
+Palette18 brings iOS 18’s Home Screen customization from iOS 15 to iOS 17, including iPadOS. It also comes with a few extras in Settings.
 
-Tested on iPhone SE (2nd generation, iOS 16.5.1) and iPhone X (iOS 16.7.16).
+Tested on iPhone SE (1st generation, iOS 15.3.1), iPhone SE (2nd generation, iOS 16.5.1) and iPhone X (iOS 16.7.16).
 
 ![Home Screen styles across iOS and iPadOS](design/Palette18-appearances.svg)
 
