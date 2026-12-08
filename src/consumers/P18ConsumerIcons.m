@@ -203,6 +203,13 @@ UIImage *P18ShareExtensionIcon(UIImage *source, NSString *containingBundleIdenti
                               NULL, nil);
 }
 
+UIImage *P18ShareRecipientBadge(UIImage *source, NSString *transportBundleIdentifier) {
+    if (NSThread.isMainThread || !source || !transportBundleIdentifier.length)
+        return source;
+    return P18DestinationIcon(source, transportBundleIdentifier, NO, P18DestinationShareTable, YES,
+                              nil, NULL, nil);
+}
+
 UIImage *P18PrepareSettingsIcon(UIImage *source, NSString *identifier, UITraitCollection *traits,
                                 P18PublishedAppearance *appearance) {
     if (!P18SettingsIconStylingEnabledForIdentifier(identifier))

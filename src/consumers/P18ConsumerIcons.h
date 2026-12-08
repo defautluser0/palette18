@@ -17,6 +17,8 @@ UIImage *P18ConsumerDestinationIcon(UIImage *source, NSString *identifier, BOOL 
 UIImage *_Nullable P18ShareExtensionIcon(UIImage *_Nullable source,
                                          NSString *_Nullable containingBundleIdentifier,
                                          BOOL table);
+UIImage *_Nullable P18ShareRecipientBadge(UIImage *_Nullable source,
+                                          NSString *_Nullable transportBundleIdentifier);
 
 void P18InstallSettingsIconHook(void);
 void P18InstallShareIconHook(void);
