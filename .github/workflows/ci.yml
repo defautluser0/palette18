@@ -32,6 +32,8 @@ jobs:
 
   package:
     runs-on: macos-26
+    outputs:
+      prerelease: ${{ steps.build.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,17 +71,24 @@ jobs:
           args=(TARGET=iphone:clang:16.5:15.0 "THEOS_SDKS_PATH=$GITHUB_WORKSPACE/.ci/sdks"
             TARGET_CODESIGN=/usr/bin/codesign 'TARGET_CODESIGN_FLAGS=--force --sign -')
           number='(0|[1-9][0-9]*)'
-          release_tag="^v${number}[.]${number}[.]${number}$"
+          version_pattern="${number}[.]${number}[.]${number}"
+          stable_tag="^v${version_pattern}$"
+          rc_tag="^v${version_pattern}-rc[.][1-9][0-9]*$"
+          prerelease=false
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            if ! [[ "$GITHUB_REF_NAME" =~ $release_tag ]]; then
-              echo "Expected a release tag such as v1.0.0" >&2
+            version=${GITHUB_REF_NAME#v}
+            if [[ "$GITHUB_REF_NAME" =~ $rc_tag ]]; then
+              prerelease=true
+              # Debian sorts a tilde before the corresponding final version.
+              version=${version/-rc./~rc.}
+            elif ! [[ "$GITHUB_REF_NAME" =~ $stable_tag ]]; then
+              echo "Expected a tag such as v2.0.0 or v2.0.0-rc.1" >&2
               exit 1
             fi
-            version=${GITHUB_REF_NAME#v}
             args+=(FINALPACKAGE=1)
           else
             latest=$(git tag --merged HEAD --sort=version:refname --list 'v*' |
-              sed -nE "/$release_tag/p" | tail -n 1)
+              sed -nE "/$stable_tag/p" | tail -n 1)
             prefix=0.0.0~git
             if [[ -n "$latest" ]]; then
               prefix="${latest#v}+git"
@@ -91,7 +100,7 @@ jobs:
             gmake clean "${args[@]}" "THEOS_PACKAGE_SCHEME=$scheme"
             gmake package "${args[@]}" "THEOS_PACKAGE_SCHEME=$scheme" "PACKAGE_VERSION=$version"
           done
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\nprerelease=%s\n' "$version" "$prerelease" >> "$GITHUB_OUTPUT"
       - name: Verify packages
         shell: bash
         env:
@@ -150,11 +159,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.package.outputs.prerelease }}
         run: |
           draft=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
             jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.tag_name == $tag) | .draft')
           case "$draft" in
-            '') gh release create "$GITHUB_REF_NAME" packages/*.deb --verify-tag --draft --generate-notes --title "Palette18 $GITHUB_REF_NAME" ;;
-            true) gh release upload "$GITHUB_REF_NAME" packages/*.deb --clobber ;;
+            '')
+              args=(--verify-tag --draft --generate-notes --title "Palette18 $GITHUB_REF_NAME")
+              if [[ "$PRERELEASE" == true ]]; then
+                args+=(--prerelease)
+              fi
+              gh release create "$GITHUB_REF_NAME" packages/*.deb "${args[@]}"
+              ;;
+            true)
+              if [[ "$PRERELEASE" == true ]]; then
+                gh release edit "$GITHUB_REF_NAME" --prerelease
+              fi
+              gh release upload "$GITHUB_REF_NAME" packages/*.deb --clobber
+              ;;
             *) echo "The release for $GITHUB_REF_NAME is already published." >&2; exit 1 ;;
           esac
