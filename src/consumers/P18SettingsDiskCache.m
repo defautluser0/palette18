@@ -11,8 +11,8 @@
 #import <string.h>
 
 static NSUInteger const P18SettingsDiskCacheFormatVersion = 2;
-// Changes to a bundled rendition invalidate previous per-app output as well.
-static NSUInteger const P18SettingsDiskCacheRendererVersion = 6;
+// Invalidate previous output when artwork selection or rendering changes.
+static NSUInteger const P18SettingsDiskCacheRendererVersion = 7;
 static NSUInteger const P18SettingsDiskCacheMaximumEntryBytes = 2 * 1024 * 1024;
 static unsigned long long const P18SettingsDiskCacheMaximumTotalBytes = 32 * 1024 * 1024;
 static NSTimeInterval const P18SettingsDiskCacheMaximumAge = 30.0 * 24.0 * 60.0 * 60.0;
