@@ -204,10 +204,16 @@ UIImage *P18ShareExtensionIcon(UIImage *source, NSString *containingBundleIdenti
 }
 
 UIImage *P18ShareRecipientBadge(UIImage *source, NSString *transportBundleIdentifier) {
-    if (NSThread.isMainThread || !source || !transportBundleIdentifier.length)
+    if (!source || !transportBundleIdentifier.length)
         return source;
-    return P18DestinationIcon(source, transportBundleIdentifier, NO, P18DestinationShareTable, YES,
-                              nil, NULL, nil);
+    BOOL airDrop =
+        [transportBundleIdentifier caseInsensitiveCompare:@"com.apple.airdrop"] == NSOrderedSame ||
+        [transportBundleIdentifier isEqualToString:@"com.apple.Sharing.AirDrop"];
+    if (!airDrop && NSThread.isMainThread)
+        return source;
+    NSString *identifier = airDrop ? @"com.apple.graphic-icon.airdrop" : transportBundleIdentifier;
+    return P18DestinationIcon(source, identifier, airDrop, P18DestinationShareTable, YES, nil, NULL,
+                              nil);
 }
 
 UIImage *P18PrepareSettingsIcon(UIImage *source, NSString *identifier, UITraitCollection *traits,

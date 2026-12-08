@@ -13,6 +13,7 @@ static char P18ShareCellArtworkKey;
 static IMP P18ShareSetCellImageImplementation;
 static BOOL P18HasHostedShareProvider;
 static _Thread_local BOOL P18LoadingLegacyRecipientBadge;
+static _Thread_local BOOL P18LoadingNearbyAirDropBadge;
 
 @interface P18ShareImageRecord : NSObject
 @property (nonatomic, strong) UIImage *image;
@@ -345,6 +346,35 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
 %end
 %end
 
+%group P18NearbyAirDropBadge
+%hook SDShareSheetSlotManager
+
+- (void)createAirDropProxyForNode:(id)node session:(id)session {
+    BOOL previous = P18LoadingNearbyAirDropBadge;
+    P18LoadingNearbyAirDropBadge = YES;
+    @try {
+        %orig;
+    } @finally {
+        P18LoadingNearbyAirDropBadge = previous;
+    }
+}
+
+%end
+
+%hook UIImage
+
+- (UIImage *)_applicationIconImageForFormat:(int)format precomposed:(BOOL)precomposed {
+    UIImage *source = %orig;
+    if (!P18LoadingNearbyAirDropBadge || format != 5 || precomposed)
+        return source;
+    // Nearby devices use a bundled badge instead of a transport app's icon.
+    P18LoadingNearbyAirDropBadge = NO;
+    return P18ShareRecipientBadge(source, @"com.apple.airdrop");
+}
+
+%end
+%end
+
 %group P18UIKitShareGroupCells
 %hook UIShareGroupActivityCell
 
@@ -556,6 +586,12 @@ void P18InstallShareExtensionIconHook(void) {
             P18ShareMethodMatches(object_getClass(UIImage.class), image, "@36@0:8@16i24d28")) {
             %init(P18LegacyShareRecipientBadges, SDShareSheetSlotManager = manager);
         }
+    }
+    SEL createAirDropProxy = @selector(createAirDropProxyForNode:session:);
+    SEL composeBadge = @selector(_applicationIconImageForFormat:precomposed:);
+    if (P18ShareMethodMatches(manager, createAirDropProxy, "v32@0:8@16@24") &&
+        P18ShareMethodMatches(UIImage.class, composeBadge, "@24@0:8i16B20")) {
+        %init(P18NearbyAirDropBadge, SDShareSheetSlotManager = manager);
     }
 
     Class activity = objc_getClass("UIApplicationExtensionActivity");
