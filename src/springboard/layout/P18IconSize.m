@@ -114,6 +114,16 @@ BOOL P18IconViewHidesLabel(SBIconView *view) {
     return ([provider layoutOptionsForIconLocation:view.location] & P18HiddenLabelOption) != 0;
 }
 
+UIView *P18IconLabelAccessoryView(SBIconView *view) {
+    if ([view respondsToSelector:@selector(labelAccessoryView)]) {
+        return view.labelAccessoryView;
+    }
+    // On iOS 15 the accessory is stored directly on SBIconView.
+    Ivar ivar = class_getInstanceVariable(object_getClass(view), "_labelAccessoryView");
+    const char *type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
+    return type && type[0] == '@' ? object_getIvar(view, ivar) : nil;
+}
+
 CGSize P18SmallIconSize(SBHIconManager *manager) {
     NSNumber *savedOptions = objc_getAssociatedObject(manager, &P18NativeLayoutOptionsKey);
     unsigned long long options =
@@ -170,7 +180,7 @@ static void P18UpdateListViews(UIView *host, SBHDefaultIconListLayoutProvider *p
             }
             [list enumerateDisplayedIconViewsUsingBlock:^(SBIconView *view) {
                 UIView *oldLabel = view.labelView;
-                UIView *oldAccessory = view.labelAccessoryView;
+                UIView *oldAccessory = P18IconLabelAccessoryView(view);
                 UIView *labelParent = oldLabel.superview;
                 UIView *accessoryParent = oldAccessory.superview;
                 BOOL previouslyHidLabels = P18IconViewHidesLabel(view);
@@ -235,24 +245,23 @@ static void P18UpdateListViews(UIView *host, SBHDefaultIconListLayoutProvider *p
                         (!labelWasVisible || oldLabel != view.labelView)) {
                         P18AnimateIconLabel(view.labelView, YES, nil);
                     }
-                    if (accessoryWasVisible &&
-                        (hidesLabels || oldAccessory != view.labelAccessoryView)) {
-                        if (oldAccessory != view.labelAccessoryView && accessoryParent) {
+                    UIView *accessory = P18IconLabelAccessoryView(view);
+                    if (accessoryWasVisible && (hidesLabels || oldAccessory != accessory)) {
+                        if (oldAccessory != accessory && accessoryParent) {
                             [accessoryParent addSubview:oldAccessory];
                         }
                         __weak SBIconView *weakView = view;
                         P18AnimateIconLabel(oldAccessory, NO, ^{
-                            if (weakView.labelAccessoryView != oldAccessory) {
+                            if (P18IconLabelAccessoryView(weakView) != oldAccessory) {
                                 [oldAccessory removeFromSuperview];
                             } else if (!weakView.allowsLabelArea) {
                                 oldAccessory.hidden = YES;
                             }
                         });
                     }
-                    if (!hidesLabels && view.labelAccessoryView &&
-                        !view.labelAccessoryView.hidden &&
-                        (!accessoryWasVisible || oldAccessory != view.labelAccessoryView)) {
-                        P18AnimateIconLabel(view.labelAccessoryView, YES, nil);
+                    if (!hidesLabels && accessory && !accessory.hidden &&
+                        (!accessoryWasVisible || oldAccessory != accessory)) {
+                        P18AnimateIconLabel(accessory, YES, nil);
                     }
                 }
             }];

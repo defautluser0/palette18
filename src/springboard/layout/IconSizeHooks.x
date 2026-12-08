@@ -182,7 +182,7 @@ static P18LibraryIconSizeUpdate *P18PrepareLibrarySizeUpdate(SBHLibraryViewContr
 
 - (void)setLabelAccessoryHidden:(BOOL)hidden {
     %orig;
-    P18KeepAnimatingIconLabelVisible([(SBIconView *)self labelAccessoryView]);
+    P18KeepAnimatingIconLabelVisible(P18IconLabelAccessoryView(self));
 }
 
 - (BOOL)allowsLabelArea {

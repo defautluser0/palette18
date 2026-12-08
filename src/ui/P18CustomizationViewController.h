@@ -30,4 +30,5 @@ typedef NS_ENUM(NSInteger, P18HomeScreenStyle);
            iconSpacing:(CGSize)iconSpacing
           layoutInsets:(UIEdgeInsets)layoutInsets;
 - (CGFloat)desiredDetent;
+- (void)invalidateCustomDetentsAnimated:(BOOL)animated;
 @end

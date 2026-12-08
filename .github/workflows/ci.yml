@@ -66,7 +66,7 @@ jobs:
         id: build
         shell: bash
         run: |
-          args=(TARGET=iphone:clang:16.5:16.0 "THEOS_SDKS_PATH=$GITHUB_WORKSPACE/.ci/sdks"
+          args=(TARGET=iphone:clang:16.5:15.0 "THEOS_SDKS_PATH=$GITHUB_WORKSPACE/.ci/sdks"
             TARGET_CODESIGN=/usr/bin/codesign 'TARGET_CODESIGN_FLAGS=--force --sign -')
           number='(0|[1-9][0-9]*)'
           release_tag="^v${number}[.]${number}[.]${number}$"

@@ -36,6 +36,25 @@ static void P18UpdateHomePoster(PBUIPosterHomeViewController *poster) {
 
 %end
 
+%group LegacyWallpaperState
+
+%hook SBWallpaperController
+
+- (void)setVariant:(long long)variant withOutAnimationFactory:(id)outFactory inAnimationFactory:(id)inFactory completion:(id)completion {
+    %orig;
+    [P18CustomizationController wallpaperDidChange];
+}
+
+- (void)wallpaperPresenter:(id)presenter didChangeWallpaperForLocations:(long long)locations
+         withConfiguration:(id)configuration {
+    %orig;
+    [P18CustomizationController wallpaperDidChange];
+}
+
+%end
+
+%end
+
 %group HomePoster
 
 %hook PBUIPosterHomeViewController
@@ -64,6 +83,10 @@ void P18InstallWallpaperHooks(void) {
     Class wallpaper = NSClassFromString(@"SBWallpaperController");
     if (class_getInstanceMethod(wallpaper, @selector(_updateForLockScreenPosterConfiguration:homeScreenPosterConfiguration:))) {
         %init(WallpaperState, SBWallpaperController = wallpaper);
+    } else if (class_getInstanceMethod(wallpaper, @selector(variant)) &&
+               class_getInstanceMethod(wallpaper, @selector(setVariant:withOutAnimationFactory:inAnimationFactory:completion:)) &&
+               class_getInstanceMethod(wallpaper, @selector(wallpaperPresenter:didChangeWallpaperForLocations:withConfiguration:))) {
+        %init(LegacyWallpaperState, SBWallpaperController = wallpaper);
     }
     Class poster = NSClassFromString(@"PBUIPosterHomeViewController");
     if (class_getInstanceMethod(poster, @selector(unlockProgress)) && class_getInstanceMethod(poster, @selector(updatePresentation))) {
