@@ -12,6 +12,8 @@ static char P18ShareContentAppearanceKey;
 static char P18ShareCellArtworkKey;
 static IMP P18ShareSetCellImageImplementation;
 static BOOL P18HasHostedShareProvider;
+static _Thread_local BOOL P18LoadingLegacyRecipientBadge;
+static _Thread_local BOOL P18LoadingNearbyAirDropBadge;
 
 @interface P18ShareImageRecord : NSObject
 @property (nonatomic, strong) UIImage *image;
@@ -35,16 +37,29 @@ static BOOL P18HasHostedShareProvider;
 @implementation P18ShareImageViewArtwork
 @end
 
-static NSCache<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
-    static NSCache<NSValue *, P18ShareImageRecord *> *records;
+static NSMutableDictionary<NSValue *, P18ShareImageRecord *> *P18ShareImageRecords(void) {
+    static NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        records = [NSCache new];
-        // The value retains the source image, so its CGImage address cannot be
-        // recycled while a wrapper-to-cell lookup is still cached.
-        records.countLimit = 256;
-    });
+    dispatch_once(&once, ^{ records = [NSMutableDictionary new]; });
     return records;
+}
+
+static void P18StoreShareImageRecord(P18ShareImageRecord *record) {
+    static NSMutableOrderedSet<NSValue *> *order;
+    NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records = P18ShareImageRecords();
+    NSValue *key = [NSValue valueWithPointer:(const void *)record.image.CGImage];
+    @synchronized(records) {
+        if (!order) order = [NSMutableOrderedSet new];
+        // UIKit can reuse CGImages after a lock even if NSCache evicts the tags.
+        // Retaining the source also prevents its CGImage address from being reused.
+        [order removeObject:key];
+        [order addObject:key];
+        records[key] = record;
+        if (order.count > 64) {
+            [records removeObjectForKey:order.firstObject];
+            [order removeObjectAtIndex:0];
+        }
+    }
 }
 
 static NSHashTable<UIShareGroupActivityCell *> *P18ShareCells(void) {
@@ -69,9 +84,11 @@ static P18ShareImageRecord *P18ShareRecordForImage(UIImage *image) {
     if (!cgImage) {
         return nil;
     }
-    P18ShareImageRecord *record = [P18ShareImageRecords()
-        objectForKey:[NSValue valueWithPointer:(const void *)cgImage]];
-    return record.image.CGImage == cgImage ? record : nil;
+    NSMutableDictionary<NSValue *, P18ShareImageRecord *> *records = P18ShareImageRecords();
+    @synchronized(records) {
+        P18ShareImageRecord *record = records[[NSValue valueWithPointer:(const void *)cgImage]];
+        return record.image.CGImage == cgImage ? record : nil;
+    }
 }
 
 static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic, BOOL table) {
@@ -83,8 +100,7 @@ static void P18TagShareImage(UIImage *image, NSString *identifier, BOOL graphic,
     record.identifier = identifier;
     record.graphic = graphic;
     record.table = table;
-    [P18ShareImageRecords() setObject:record
-                               forKey:[NSValue valueWithPointer:(const void *)image.CGImage]];
+    P18StoreShareImageRecord(record);
     // The provider returns before the collection view constructs its cells.
     P18ConsumerDestinationIcon(image, identifier, graphic, table, nil, NULL);
 }
@@ -280,6 +296,80 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
 - (UIImage *)_activitySettingsImage {
     UIImage *source = %orig;
     return P18ApplyShareExtensionArtwork(self, source, YES);
+}
+
+%end
+%end
+
+%group P18ShareRecipientBadges
+%hook _UIActivityHelper
+
++ (UIImage *)transportImageForBundleIdentifier:(NSString *)identifier {
+    UIImage *source = %orig;
+    return P18ShareRecipientBadge(source, identifier);
+}
+
+%end
+%end
+
+%group P18LegacyShareRecipientBadges
+%hook SDShareSheetSlotManager
+
+- (BOOL)_loadAirDropProxy:(id)proxy
+           forAirDropNode:(id)node
+               hostLocale:(id)locale
+                textColor:(id)color
+        sessionConnection:(id)connection {
+    BOOL previous = P18LoadingLegacyRecipientBadge;
+    P18LoadingLegacyRecipientBadge = YES;
+    @try {
+        return %orig;
+    } @finally {
+        P18LoadingLegacyRecipientBadge = previous;
+    }
+}
+
+%end
+
+%hook UIImage
+
++ (UIImage *)_applicationIconImageForBundleIdentifier:(NSString *)identifier
+                                               format:(int)format
+                                                scale:(CGFloat)scale {
+    UIImage *source = %orig;
+    // On iOS 15 the slot manager requests the transport badge in UIKit format 5.
+    return P18LoadingLegacyRecipientBadge && format == 5
+               ? P18ShareRecipientBadge(source, identifier)
+               : source;
+}
+
+%end
+%end
+
+%group P18NearbyAirDropBadge
+%hook SDShareSheetSlotManager
+
+- (void)createAirDropProxyForNode:(id)node session:(id)session {
+    BOOL previous = P18LoadingNearbyAirDropBadge;
+    P18LoadingNearbyAirDropBadge = YES;
+    @try {
+        %orig;
+    } @finally {
+        P18LoadingNearbyAirDropBadge = previous;
+    }
+}
+
+%end
+
+%hook UIImage
+
+- (UIImage *)_applicationIconImageForFormat:(int)format precomposed:(BOOL)precomposed {
+    UIImage *source = %orig;
+    if (!P18LoadingNearbyAirDropBadge || format != 5 || precomposed)
+        return source;
+    // Nearby devices use a bundled badge instead of a transport app's icon.
+    P18LoadingNearbyAirDropBadge = NO;
+    return P18ShareRecipientBadge(source, @"com.apple.airdrop");
 }
 
 %end
@@ -484,6 +574,26 @@ void P18InstallHostedShareIconHook(void) {
 }
 
 void P18InstallShareExtensionIconHook(void) {
+    Class helper = objc_getClass("_UIActivityHelper");
+    Class manager = objc_getClass("SDShareSheetSlotManager");
+    if (P18ShareMethodMatches(object_getClass(helper), @selector(transportImageForBundleIdentifier:),
+                              "@24@0:8@16")) {
+        %init(P18ShareRecipientBadges, _UIActivityHelper = helper);
+    } else {
+        SEL load = @selector(_loadAirDropProxy:forAirDropNode:hostLocale:textColor:sessionConnection:);
+        SEL image = @selector(_applicationIconImageForBundleIdentifier:format:scale:);
+        if (P18ShareMethodMatches(manager, load, "B56@0:8@16@24@32@40@48") &&
+            P18ShareMethodMatches(object_getClass(UIImage.class), image, "@36@0:8@16i24d28")) {
+            %init(P18LegacyShareRecipientBadges, SDShareSheetSlotManager = manager);
+        }
+    }
+    SEL createAirDropProxy = @selector(createAirDropProxyForNode:session:);
+    SEL composeBadge = @selector(_applicationIconImageForFormat:precomposed:);
+    if (P18ShareMethodMatches(manager, createAirDropProxy, "v32@0:8@16@24") &&
+        P18ShareMethodMatches(UIImage.class, composeBadge, "@24@0:8i16B20")) {
+        %init(P18NearbyAirDropBadge, SDShareSheetSlotManager = manager);
+    }
+
     Class activity = objc_getClass("UIApplicationExtensionActivity");
     if (P18ShareMethodMatches(object_getClass(activity), @selector(activityCategory), "q16@0:8") &&
         P18ShareMethodMatches(activity, @selector(containingAppBundleIdentifier), "@16@0:8") &&
