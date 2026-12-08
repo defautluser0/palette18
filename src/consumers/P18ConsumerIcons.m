@@ -167,16 +167,6 @@ UIImage *P18ConsumerIcon(UIImage *source, NSString *bundleIdentifier,
                                P18DestinationShareGrid, NO, completion, ready, nil);
 }
 
-UIImage *P18ShareExtensionIcon(UIImage *source, NSString *containingBundleIdentifier) {
-    // The slot manager calls the extension's artwork getter on its worker.
-    // It uploads the returned pixels before sending the slot to the client.
-    if (NSThread.isMainThread) {
-        return source;
-    }
-    return P18ImageForConsumer(source, containingBundleIdentifier, containingBundleIdentifier, nil,
-                               nil, P18DestinationShareGrid, YES, nil, NULL, nil);
-}
-
 static UIImage *P18DestinationIcon(UIImage *source, NSString *identifier, BOOL graphic,
                                    P18DestinationSurface surface, BOOL prepareNow,
                                    P18ConsumerIconReadyHandler completion, BOOL *ready,
@@ -195,11 +185,22 @@ static UIImage *P18DestinationIcon(UIImage *source, NSString *identifier, BOOL g
                 return [P18ApplicationIconAssets unmaskedIconForGraphicType:identifier
                                                                      format:format
                                                              referenceImage:source];
-            return [P18ApplicationIconAssets unmaskedIconForBundleIdentifier:identifier
-                                                                      format:format
-                                                              referenceImage:source];
+            return
+                [P18ApplicationIconAssets unmaskedHomeScreenArtworkForBundleIdentifier:identifier]
+                    ?: [P18ApplicationIconAssets unmaskedIconForBundleIdentifier:identifier
+                                                                          format:format
+                                                                  referenceImage:source];
         },
         presentation, surface, prepareNow, completion, ready, appearanceOverride);
+}
+
+UIImage *P18ShareExtensionIcon(UIImage *source, NSString *containingBundleIdentifier, BOOL table) {
+    // The slot manager uploads the pixels returned by the extension's worker.
+    if (NSThread.isMainThread || !source || !containingBundleIdentifier.length)
+        return source;
+    return P18DestinationIcon(source, containingBundleIdentifier, NO,
+                              table ? P18DestinationShareTable : P18DestinationShareGrid, YES, nil,
+                              NULL, nil);
 }
 
 UIImage *P18PrepareSettingsIcon(UIImage *source, NSString *identifier, UITraitCollection *traits,

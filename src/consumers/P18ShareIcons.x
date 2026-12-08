@@ -218,9 +218,9 @@ static void P18UpdateShareImageViewArtwork(UIView *cell, UIImageView *imageView,
 }
 
 static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *activity,
-                                              UIImage *source) {
+                                              UIImage *source, BOOL table) {
     if ([[activity class] activityCategory] == UIActivityCategoryShare) {
-        return P18ShareExtensionIcon(source, activity.containingAppBundleIdentifier);
+        return P18ShareExtensionIcon(source, activity.containingAppBundleIdentifier, table);
     }
     return source;
 }
@@ -264,12 +264,12 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
 
 - (UIImage *)_activityImage {
     UIImage *source = %orig;
-    return P18ApplyShareExtensionArtwork(self, source);
+    return P18ApplyShareExtensionArtwork(self, source, NO);
 }
 
 - (UIImage *)_activitySettingsImage {
     UIImage *source = %orig;
-    return P18ApplyShareExtensionArtwork(self, source);
+    return P18ApplyShareExtensionArtwork(self, source, YES);
 }
 
 %end
@@ -392,7 +392,10 @@ static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *ac
     }
 
     BOOL ready = NO;
-    UIImage *output = P18ConsumerIcon(image, bundleIdentifier, ^{ P18ScheduleShareReload(); }, &ready);
+    dispatch_block_t reload = ^{ P18ScheduleShareReload(); };
+    UIImage *output = category == UIActivityCategoryShare
+        ? P18ConsumerDestinationIcon(image, bundleIdentifier, NO, NO, reload, &ready)
+        : P18ConsumerIcon(image, bundleIdentifier, reload, &ready);
     if (!ready) {
         output = image;
     }

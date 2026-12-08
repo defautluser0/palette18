@@ -10,6 +10,7 @@ typedef NS_ENUM(NSInteger, P18NativeIconFormat) {
 
 @interface P18ApplicationIconAssets : NSObject
 + (BOOL)hasAlternateIconForBundleIdentifier:(NSString *)identifier;
++ (nullable UIImage *)unmaskedHomeScreenArtworkForBundleIdentifier:(NSString *)identifier;
 + (nullable UIImage *)unmaskedIconForBundleIdentifier:(NSString *)identifier
                                                format:(P18NativeIconFormat)format
                                        referenceImage:(UIImage *)reference;

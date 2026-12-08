@@ -92,8 +92,8 @@ static CUINamedImage *P18ExplicitAppearanceImage(CUICatalog *catalog, NSString *
     return best;
 }
 
-static UIImage *P18UnmaskedIconForReference(NSString *identifier, SEL initializer,
-                                            P18NativeIconFormat format, UIImage *reference) {
+static UIImage *P18UnmaskedIcon(NSString *identifier, SEL initializer, P18NativeIconFormat format,
+                                CGSize size, CGFloat scale) {
     static Class descriptorClass, iconClass;
     static NSString *tableDescriptorName, *homeDescriptorName;
     static dispatch_once_t once;
@@ -123,8 +123,8 @@ static UIImage *P18UnmaskedIconForReference(NSString *identifier, SEL initialize
     ISImageDescriptor *descriptor = [descriptorClass imageDescriptorNamed:descriptorName];
     if (!descriptor)
         return nil;
-    descriptor.size = reference.size;
-    descriptor.scale = reference.scale;
+    descriptor.size = size;
+    descriptor.scale = scale;
     descriptor.shouldApplyMask = NO;
     // ISIcon allocates an ISIconFactory, which owns the bundle and type initializers.
     ISIcon *factory = [iconClass alloc];
@@ -141,22 +141,35 @@ static UIImage *P18UnmaskedIconForReference(NSString *identifier, SEL initialize
     CGImageRef image = result.CGImage;
     if (!image)
         return nil;
-    return [UIImage imageWithCGImage:image scale:reference.scale orientation:UIImageOrientationUp];
+    return [UIImage imageWithCGImage:image scale:scale orientation:UIImageOrientationUp];
 }
 
 @implementation P18ApplicationIconAssets
 
++ (UIImage *)unmaskedHomeScreenArtworkForBundleIdentifier:(NSString *)identifier {
+    // Application segmentation needs the square artwork at Home Screen resolution,
+    // even when the consumer displays a 29 pt icon.
+    const CGFloat side = 60, scale = 3;
+    const size_t pixelSide = (size_t)(side * scale);
+    UIImage *image = P18UnmaskedIcon(identifier, @selector(initWithBundleIdentifier:),
+                                     P18NativeIconFormatHomeScreen, CGSizeMake(side, side), scale);
+    CGImageRef pixels = image.CGImage;
+    if (!pixels || CGImageGetWidth(pixels) != pixelSide || CGImageGetHeight(pixels) != pixelSide)
+        return nil;
+    return image;
+}
+
 + (UIImage *)unmaskedIconForBundleIdentifier:(NSString *)identifier
                                       format:(P18NativeIconFormat)format
                               referenceImage:(UIImage *)reference {
-    return P18UnmaskedIconForReference(identifier, @selector(initWithBundleIdentifier:), format,
-                                       reference);
+    return P18UnmaskedIcon(identifier, @selector(initWithBundleIdentifier:), format, reference.size,
+                           reference.scale);
 }
 
 + (UIImage *)unmaskedIconForGraphicType:(NSString *)type
                                  format:(P18NativeIconFormat)format
                          referenceImage:(UIImage *)reference {
-    return P18UnmaskedIconForReference(type, @selector(initWithType:), format, reference);
+    return P18UnmaskedIcon(type, @selector(initWithType:), format, reference.size, reference.scale);
 }
 
 + (BOOL)hasAlternateIconForBundleIdentifier:(NSString *)identifier {
