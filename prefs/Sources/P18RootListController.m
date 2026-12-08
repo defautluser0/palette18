@@ -32,6 +32,7 @@ typedef NS_OPTIONS(NSUInteger, SBSRelaunchActionOptions) {
 
 static NSString *const P18ProfileCellIdentifier = @"P18ProfileCell";
 static NSString *const P18SourceCellIdentifier = @"P18SourceCell";
+static NSString *const P18IOS18IconArtworkTitle = @"Use iOS 18 App Icon Artwork";
 
 typedef struct {
     NSString *name;
@@ -79,6 +80,7 @@ static NSString *P18BuildLabel(NSString *version) {
 @property (nonatomic, strong) UISwitch *enabledSwitch;
 @property (nonatomic, strong) UISwitch *widgetTintSwitch;
 @property (nonatomic, strong) UISwitch *tweakIconStylingSwitch;
+@property (nonatomic, strong) UISwitch *ios18IconAssetsSwitch;
 @property (nonatomic, strong) UISwitch *automaticWallpaperDimmingSwitch;
 @property (nonatomic, strong) UIButton *respringControl;
 @property (nonatomic, strong) NSURL *repositoryURL;
@@ -189,9 +191,11 @@ static NSString *P18BuildLabel(NSString *version) {
     self.enabledSwitch.on = P18TweakIsEnabled();
     self.widgetTintSwitch.on = P18WidgetTintIsEnabled();
     self.tweakIconStylingSwitch.on = P18TweakIconStylingIsEnabled();
+    self.ios18IconAssetsSwitch.on = P18IOS18IconAssetsAreEnabled();
     self.automaticWallpaperDimmingSwitch.on = P18AutomaticWallpaperDimmingIsEnabled();
     self.widgetTintSwitch.enabled = self.enabledSwitch.on;
     self.tweakIconStylingSwitch.enabled = self.enabledSwitch.on;
+    self.ios18IconAssetsSwitch.enabled = self.enabledSwitch.on;
     self.automaticWallpaperDimmingSwitch.enabled = self.enabledSwitch.on;
     [self refreshHeaderArtwork];
     [self updateRespringButtonAnimated:animated];
@@ -290,6 +294,11 @@ static NSString *P18BuildLabel(NSString *version) {
     [self.tweakIconStylingSwitch addTarget:self action:@selector(tweakIconStylingChanged:)
                            forControlEvents:UIControlEventValueChanged];
 
+    self.ios18IconAssetsSwitch = [UISwitch new];
+    self.ios18IconAssetsSwitch.accessibilityLabel = P18IOS18IconArtworkTitle;
+    [self.ios18IconAssetsSwitch addTarget:self action:@selector(ios18IconAssetsChanged:)
+                          forControlEvents:UIControlEventValueChanged];
+
     self.automaticWallpaperDimmingSwitch = [UISwitch new];
     self.automaticWallpaperDimmingSwitch.accessibilityLabel = @"Auto-Dim Wallpaper";
     [self.automaticWallpaperDimmingSwitch addTarget:self action:@selector(automaticWallpaperDimmingChanged:)
@@ -301,6 +310,7 @@ static NSString *P18BuildLabel(NSString *version) {
                      previous:!sender.on label:@"Enabled"]) return;
     self.widgetTintSwitch.enabled = sender.on;
     self.tweakIconStylingSwitch.enabled = sender.on;
+    self.ios18IconAssetsSwitch.enabled = sender.on;
     self.automaticWallpaperDimmingSwitch.enabled = sender.on;
     [self refreshHeaderArtwork];
     [self updateRespringButtonAnimated:YES];
@@ -316,6 +326,13 @@ static NSString *P18BuildLabel(NSString *version) {
     if ([self persistSetting:P18SetTweakIconStylingEnabled(sender.on) sender:sender
                     previous:!sender.on label:@"Style Tweak Icons"]) {
         [self refreshHeaderArtwork];
+    }
+}
+
+- (void)ios18IconAssetsChanged:(UISwitch *)sender {
+    if ([self persistSetting:P18SetIOS18IconAssetsEnabled(sender.on) sender:sender
+                     previous:!sender.on label:P18IOS18IconArtworkTitle]) {
+        [self updateRespringButtonAnimated:YES];
     }
 }
 
@@ -431,7 +448,7 @@ static NSString *P18BuildLabel(NSString *version) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     if (section == P18SettingsSectionCustomization) {
-        return 4;
+        return 5;
     }
     if (section == P18SettingsSectionContributors) {
         return sizeof(P18Contributors) / sizeof(P18Contributors[0]);
@@ -460,6 +477,11 @@ static NSString *P18BuildLabel(NSString *version) {
         case 2:
             cell.textLabel.text = @"Style Tweak Icons";
             cell.accessoryView = self.tweakIconStylingSwitch;
+            break;
+        case 3:
+            cell.textLabel.text = P18IOS18IconArtworkTitle;
+            cell.textLabel.numberOfLines = 0;
+            cell.accessoryView = self.ios18IconAssetsSwitch;
             break;
         default:
             cell.textLabel.text = @"Auto-Dim Wallpaper";
@@ -554,7 +576,7 @@ static NSString *P18BuildLabel(NSString *version) {
         P18ReadCurrentIconStyle(&style, &tint);
     }
     BOOL valid = NO;
-    uint64_t appearance = P18EncodeAppearance(style, tint, &valid);
+    uint64_t appearance = P18EncodeAppearance(style, tint, YES, &valid);
     if (!valid || (appearance == self.headerAppearance && self.brandImageView.image)) return;
     UIImage *image = P18PreferencePaneHeaderIcon(style, tint, UIScreen.mainScreen.scale);
     if (!image) return;

@@ -1,6 +1,7 @@
 #import "../private/P18JailbreakPath.h"
 #import "P18SystemIconAssets.h"
 #import "P18TintGraphicArtwork.h"
+#import "../customization/P18PublishedAppearance.h"
 
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
@@ -21,8 +22,11 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
     if (![identifier hasPrefix:@"com.apple."] ||
         ![identifier isEqualToString:identifier.lastPathComponent])
         return nil;
+    BOOL graphic = P18IsSystemGraphicType(identifier);
+    if (!graphic && !P18IOS18IconAssetsAreActive())
+        return nil;
     NSString *root = P18SystemIconAssetsRoot();
-    if (P18IsSystemGraphicType(identifier))
+    if (graphic)
         root = [root stringByAppendingPathComponent:@"GraphicIcons"];
     NSString *directory = [[root stringByAppendingPathComponent:identifier]
         stringByAppendingPathComponent:surface == P18DestinationShareGrid ? @"HomeScreen"
@@ -117,8 +121,8 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
                                     appearance:(P18SystemIconAssetAppearance)appearance
                                 referenceImage:(UIImage *)reference
                                         traits:(UITraitCollection *)traits {
-    if (![bundleIdentifier isKindOfClass:NSString.class] || bundleIdentifier.length == 0 ||
-        bundleIdentifier.length > 255 ||
+    if (!P18IOS18IconAssetsAreActive() || ![bundleIdentifier isKindOfClass:NSString.class] ||
+        bundleIdentifier.length == 0 || bundleIdentifier.length > 255 ||
         ![bundleIdentifier rangeOfString:@"^[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*$"
                                  options:NSRegularExpressionSearch]
              .length ||
@@ -185,8 +189,8 @@ static NSString *P18PresentationDirectory(NSString *identifier, P18DestinationSu
 
 + (nullable UIImage *)clockNumbersImageForReferenceImage:(UIImage *)reference
                                          numberingSystem:(NSString *)numberingSystem {
-    if (![reference isKindOfClass:UIImage.class] || !reference.CGImage ||
-        !isfinite(reference.scale) || reference.scale <= 0.0) {
+    if (!P18IOS18IconAssetsAreActive() || ![reference isKindOfClass:UIImage.class] ||
+        !reference.CGImage || !isfinite(reference.scale) || reference.scale <= 0.0) {
         return nil;
     }
 

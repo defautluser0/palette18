@@ -1,6 +1,7 @@
 #import "P18IconRenderingCache.h"
 #import "P18ApplicationIconAssets.h"
 #import "P18SystemIconAssets.h"
+#import "../customization/P18PublishedAppearance.h"
 
 #import <objc/runtime.h>
 #import <math.h>
@@ -14,6 +15,7 @@
 @property (nonatomic) P18IconImageStyle style;
 @property (nonatomic, strong) UIColor *tintColor;
 @property (nonatomic, strong) UITraitCollection *traits;
+@property (nonatomic) BOOL usesIOS18IconAssets;
 @property (nonatomic, copy) NSString *preparedKey;
 @property (nonatomic, copy) NSString *presentationKey;
 @property (nonatomic, copy) NSString *outputKey;
@@ -183,14 +185,15 @@ P18RenderingRequest(UIImage *artwork, UIImage *mask, NSUInteger sourceRevision,
     request.tintColor = tintColor;
     request.bundleIdentifier = bundleIdentifier;
     request.traits = traits;
+    request.usesIOS18IconAssets = style != P18IconImageStyleLight && P18IOS18IconAssetsAreActive();
     request.originalArtwork = originalArtwork;
     request.renderedArtwork = renderedArtwork;
     request.preparedKey = [NSString
-        stringWithFormat:@"%lu/%@/%@/%ld/%ld/%ld/%ld/%d/%d", (unsigned long)sourceRevision,
+        stringWithFormat:@"%lu/%@/%@/%ld/%ld/%ld/%ld/%d/%d/%d", (unsigned long)sourceRevision,
                          P18ImageIdentity(artwork), bundleIdentifier ?: @"", (long)style,
                          (long)traits.userInterfaceIdiom, (long)traits.displayGamut,
                          (long)traits.layoutDirection, originalArtwork != nil,
-                         renderedArtwork != nil];
+                         renderedArtwork != nil, request.usesIOS18IconAssets];
     request.presentationKey =
         [NSString stringWithFormat:@"%@/%@", request.preparedKey, P18ImageIdentity(mask)];
     request.outputKey = P18RenderedIconKey(request.presentationKey, style, tintColor);
@@ -493,6 +496,8 @@ P18RenderingRequest(UIImage *artwork, UIImage *mask, NSUInteger sourceRevision,
     if (request.style == P18IconImageStyleLight) {
         return nativeImage;
     }
+    if (request.usesIOS18IconAssets != P18IOS18IconAssetsAreActive())
+        return nil;
     NSCache<NSString *, P18IconRenderedEntry *> *renderedCache =
         [self renderedCacheForStyle:request.style];
     P18IconRenderedEntry *cached = [renderedCache objectForKey:request.outputKey];
@@ -502,7 +507,7 @@ P18RenderingRequest(UIImage *artwork, UIImage *mask, NSUInteger sourceRevision,
         UIImage *rendered = request.renderedArtwork();
         UIImage *normalized = rendered ? P18NormalizeArtwork(rendered, nativeImage) : nil;
         if (normalized)
-            return normalized;
+            return request.usesIOS18IconAssets == P18IOS18IconAssetsAreActive() ? normalized : nil;
     }
     NSString *unmaskedPresentationKey = nil, *unmaskedOutputKey = nil;
     if (request.mask) {
@@ -560,7 +565,7 @@ P18RenderingRequest(UIImage *artwork, UIImage *mask, NSUInteger sourceRevision,
                                                          forStyle:request.style
                                            dimDedicatedDarkAssets:YES
                                                             error:nil];
-        if (!prepared) {
+        if (!prepared || request.usesIOS18IconAssets != P18IOS18IconAssetsAreActive()) {
             return nil;
         }
         entry = [P18IconPreparedEntry new];

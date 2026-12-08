@@ -1,9 +1,12 @@
 #import "P18ConsumerIcons.h"
+#import "../customization/P18AppearanceNotification.h"
 #import "../customization/P18PublishedAppearance.h"
 #import "../private/P18IconConsumers.h"
 
 #import <objc/runtime.h>
+#import <signal.h>
 #import <string.h>
+#import <unistd.h>
 
 static char P18ShareContentAppearanceKey;
 static char P18ShareCellArtworkKey;
@@ -106,7 +109,8 @@ static void P18ApplyShareCellArtwork(UIShareGroupActivityCell *cell,
     }
 }
 
-static void P18ApplyShareImageViewArtwork(UIView *cell, P18ShareImageViewArtwork *artwork) {
+static void P18ApplyShareImageViewArtwork(UIView *cell, P18ShareImageViewArtwork *artwork,
+                                         BOOL sourceChanged) {
     if (!cell.window || !artwork ||
         objc_getAssociatedObject(cell, &P18ShareCellArtworkKey) != artwork) {
         return;
@@ -124,8 +128,8 @@ static void P18ApplyShareImageViewArtwork(UIView *cell, P18ShareImageViewArtwork
     __weak P18ShareImageViewArtwork *weakArtwork = artwork;
     BOOL ready = NO;
     UIImage *output = P18ConsumerDestinationIcon(record.image, record.identifier, record.graphic,
-        record.table, ^{ P18ApplyShareImageViewArtwork(weakCell, weakArtwork); }, &ready);
-    if (ready) {
+        record.table, ^{ P18ApplyShareImageViewArtwork(weakCell, weakArtwork, NO); }, &ready);
+    if (ready || (sourceChanged && !record.graphic)) {
         artwork.displayedImage = output;
         if (imageView.image.CGImage != output.CGImage) {
             imageView.image = output;
@@ -167,15 +171,21 @@ static void P18ScheduleShareReload(void) {
 static void P18ObserveShareAppearanceOnce(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        __block BOOL usesIOS18IconAssets = P18IOS18IconAssetsAreActive();
         P18ObservePublishedAppearance(^{
+            BOOL usesAssets = P18IOS18IconAssetsAreActive();
+            BOOL sourceChanged = usesAssets != usesIOS18IconAssets;
+            usesIOS18IconAssets = usesAssets;
             for (UIShareGroupActivityCell *cell in P18ShareCells().allObjects) {
-                if (cell.window)
-                    P18ApplyShareCellArtwork(
-                        cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey), NO);
+                if (cell.window) {
+                    P18ShareCellArtwork *artwork =
+                        objc_getAssociatedObject(cell, &P18ShareCellArtworkKey);
+                    P18ApplyShareCellArtwork(cell, artwork, sourceChanged && !artwork.record.graphic);
+                }
             }
             for (UIView *cell in P18ShareImageViewCells().allObjects) {
                 P18ApplyShareImageViewArtwork(
-                    cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey));
+                    cell, objc_getAssociatedObject(cell, &P18ShareCellArtworkKey), sourceChanged);
             }
             if (P18HasHostedShareProvider)
                 P18ScheduleShareReload();
@@ -214,7 +224,7 @@ static void P18UpdateShareImageViewArtwork(UIView *cell, UIImageView *imageView,
         [P18ShareImageViewCells() addObject:cell];
         P18ObserveShareAppearanceOnce();
     }
-    P18ApplyShareImageViewArtwork(cell, artwork);
+    P18ApplyShareImageViewArtwork(cell, artwork, NO);
 }
 
 static UIImage *P18ApplyShareExtensionArtwork(UIApplicationExtensionActivity *activity,
@@ -480,5 +490,18 @@ void P18InstallShareExtensionIconHook(void) {
         P18ShareMethodMatches(activity, @selector(_activityImage), "@16@0:8") &&
         P18ShareMethodMatches(activity, @selector(_activitySettingsImage), "@16@0:8")) {
         %init(P18ShareExtensionIcons, UIApplicationExtensionActivity = activity);
+        __block P18PublishedAppearance *previous = P18ReadPublishedAppearance();
+        P18ObservePublishedAppearance(^{
+            P18PublishedAppearance *current = P18ReadPublishedAppearance();
+            if (!current) return;
+            BOOL sourceChanged = previous &&
+                P18AppearanceUsesIOS18IconAssets(previous.state) !=
+                    P18AppearanceUsesIOS18IconAssets(current.state);
+            previous = current;
+            if (sourceChanged) {
+                // SpringBoard's respring leaves sharingd and its published image slots alive.
+                kill(getpid(), SIGTERM);
+            }
+        });
     }
 }
