@@ -30,11 +30,13 @@ NSString *P18SettingsGeneralIconIdentifier(PSSpecifier *specifier) {
     if (![row isKindOfClass:NSString.class]) {
         // Older General plists identify About by its detail controller.
         Class aboutController = NSClassFromString(@"PSGAboutController");
-        return aboutController && [specifier respondsToSelector:@selector(detailControllerClass)] &&
-                       specifier.detailControllerClass == aboutController
-                   ? P18AboutIconIdentifier()
-                   : nil;
+        if (aboutController && [specifier respondsToSelector:@selector(detailControllerClass)] &&
+            specifier.detailControllerClass == aboutController)
+            return P18AboutIconIdentifier();
+        row = [specifier propertyForKey:@"label"];
     }
+    if (![row isKindOfClass:NSString.class])
+        return nil;
     if ([row isEqualToString:@"About"])
         return P18AboutIconIdentifier();
 

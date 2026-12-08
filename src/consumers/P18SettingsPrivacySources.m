@@ -57,13 +57,13 @@ NSString *P18SettingsPrivacyIconIdentifierForSpecifier(PSSpecifier *specifier) {
     }
 
     id specifierID = [specifier propertyForKey:@"id"];
-    if (![specifierID isKindOfClass:NSString.class])
-        return nil;
+    BOOL hasIdentifier = [specifierID isKindOfClass:NSString.class];
     // The two programmatic rows have no target. Identify their actual detail
     // controllers so Motion in Accessibility can keep its own artwork.
     if (![specifier respondsToSelector:@selector(target)] ||
         ![specifier.target isKindOfClass:NSClassFromString(@"PUIPrivacyController")]) {
-        if (!([specifierID isEqualToString:@"MOTION"] ||
+        if (!hasIdentifier ||
+            !([specifierID isEqualToString:@"MOTION"] ||
               [specifierID isEqualToString:@"PRIVACY_REPORT"]) ||
             ![specifier respondsToSelector:@selector(detailControllerClass)])
             return nil;
@@ -81,7 +81,7 @@ NSString *P18SettingsPrivacyIconIdentifierForSpecifier(PSSpecifier *specifier) {
     // Their stable specifier IDs and native UIImage sources were inspected on
     // 20H392; the matching IconServices identifiers are present in 22H374's
     // PrivacyAndSecuritySettings bundle.
-    {
+    if (hasIdentifier) {
         static NSDictionary<NSString *, NSString *> *runtimeIdentifiers;
         static dispatch_once_t once;
         dispatch_once(&once, ^{
