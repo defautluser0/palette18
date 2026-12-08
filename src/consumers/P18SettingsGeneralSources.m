@@ -1,6 +1,24 @@
 #import "P18SettingsGeneralSources.h"
 
+#import "../private/BaseBoard.h"
 #import "../private/P18IconConsumers.h"
+
+static NSString *P18AboutIconIdentifier(void) {
+    UIUserInterfaceIdiom idiom = UIDevice.currentDevice.userInterfaceIdiom;
+    if (idiom == UIUserInterfaceIdiomPad)
+        return @"com.apple.graphic-icon.about-current-device";
+    if (idiom != UIUserInterfaceIdiomPhone)
+        return nil;
+
+    Class platformClass = NSClassFromString(@"BSPlatform");
+    BSPlatform *platform = [platformClass respondsToSelector:@selector(sharedInstance)]
+                               ? [platformClass sharedInstance]
+                               : nil;
+    if (![platform respondsToSelector:@selector(homeButtonType)])
+        return nil;
+    return platform.homeButtonType == 2 ? @"com.apple.graphic-icon.about-iphone-no-home-button"
+                                        : @"com.apple.graphic-icon.iphone-home-button";
+}
 
 NSString *P18SettingsGeneralIconIdentifier(PSSpecifier *specifier) {
     // These IDs belong to the General pane. Other controllers reuse IDs such
@@ -9,13 +27,16 @@ NSString *P18SettingsGeneralIconIdentifier(PSSpecifier *specifier) {
         ![specifier.target isKindOfClass:NSClassFromString(@"PSGGeneralController")])
         return nil;
     id row = [specifier propertyForKey:@"id"];
-    if (![row isKindOfClass:NSString.class])
-        return nil;
-    // The verified iOS 18 About glyph depicts iPad hardware on both table
-    // sizes; do not use it for the iPhone's different native artwork.
-    if ([row isEqualToString:@"About"] &&
-        UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPad)
-        return nil;
+    if (![row isKindOfClass:NSString.class]) {
+        // Older General plists identify About by its detail controller.
+        Class aboutController = NSClassFromString(@"PSGAboutController");
+        return aboutController && [specifier respondsToSelector:@selector(detailControllerClass)] &&
+                       specifier.detailControllerClass == aboutController
+                   ? P18AboutIconIdentifier()
+                   : nil;
+    }
+    if ([row isEqualToString:@"About"])
+        return P18AboutIconIdentifier();
 
     static NSDictionary<NSString *, NSString *> *types;
     static dispatch_once_t once;
@@ -23,7 +44,6 @@ NSString *P18SettingsGeneralIconIdentifier(PSSpecifier *specifier) {
         types = @{
             @"AIRDROP_LINK": @"com.apple.graphic-icon.airdrop",
             @"AUTO_CONTENT_DOWNLOAD": @"com.apple.graphic-icon.background-app-refresh",
-            @"About": @"com.apple.graphic-icon.about-current-device",
             @"CARPLAY": @"com.apple.graphic-icon.carplay",
             @"CONTINUITY_SPEC": @"com.apple.graphic-icon.airplay-video",
             @"DATE_AND_TIME": @"com.apple.graphic-icon.date-and-time",
