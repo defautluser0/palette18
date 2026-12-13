@@ -37,6 +37,7 @@ Use [RootHide Theos](https://github.com/roothide/theos) to build the RootHide pa
 ## Kudos
 
 - **rllbe** for iOS 17 and RootHide support, along with bringing icon styles to notifications. ([#1](https://github.com/sayaome/palette18/pull/1))
+- **defautluser0** for the Spanish localization. ([#7](https://github.com/sayaome/palette18/pull/7))
 
 ## License
 

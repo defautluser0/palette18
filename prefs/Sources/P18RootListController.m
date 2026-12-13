@@ -44,6 +44,8 @@ typedef struct {
 static const P18Contributor P18Contributors[] = {
     {@"𑣲sayaome", @"Lead Developer", @"sayaome", @"https://sayaome.moe"},
     {@"rllbe", @"iOS 17 & RootHide", @"rllbe", @"https://github.com/sayaome/palette18/pull/1"},
+    {@"defautluser0", @"Spanish localization", @"defautluser0",
+     @"https://github.com/sayaome/palette18/pull/7"},
 };
 
 typedef NS_ENUM(NSInteger, P18SettingsSection) {
